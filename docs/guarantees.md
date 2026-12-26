@@ -76,10 +76,10 @@ or version request says nothing about approval.
 
 ## What we do not promise
 
-- **That a commit is good, or was reviewed.** Somebody on the list signed it, no more.
-- **That a commit was meant for this branch, or for now.** A forgotten or unfinished branch is taken if it is signed and comes after BASE. With
-  `--allow-clean-merges` it doesn't even have to: a merge without a signature can bring in any signed branch, also one that was deleted, if
-  somebody has a copy. If that matters, leave the option out and sign merges. gittuf keeps a record of what was meant for which branch.
+- **Code quality or review.** A listed key signed each new commit except merges accepted by `--allow-clean-merges`.
+- **That a commit was meant for this branch, or for now.** A signed branch after BASE can pass even if unfinished.
+  An unsigned merge can also bring in older signed work, even from a deleted branch. Leave `--allow-clean-merges` off to require signed merges.
+  gittuf records which branch an update was meant for.
 - **Who pressed the button of a clean merge,** when, and with which message. Only its files are known to be right.
 - **That the author in the commit is the one who signed.** After a rebase they often differ. The output names the key's label in your list.
 - **Anything about a key that was stolen or belongs to somebody who left.** Remove the line. Dates in commits don't help, since the
