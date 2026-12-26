@@ -178,10 +178,10 @@ full IDs, since a name can point elsewhere a moment later.
 
 | Status | |
 |---|---|
-| 0 | With `--signers`, every new commit passed. Build TIP by its ID. A successful `--propose` only writes a draft. |
+| 0 | With `--signers`, every new commit passed. Build TIP by ID. `--propose` writes a draft with no keys if BASE equals TIP. |
 | 1 | Refused. Each commit that is the reason is marked. |
 | 2 | The check or the write failed. Check standard error for a wrong call, a shallow clone, replaced or missing objects, or a full disk. |
-| 3 | BASE and TIP are the same commit, so there was nothing to check. |
+| 3 | With `--signers`, BASE and TIP are the same commit. |
 
 ## Compared to
 
