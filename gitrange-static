@@ -1,0 +1,100 @@
+#!/bin/bash -p
+# Usage: gitrange-static BASE..TIP REPOSITORY SIGNERS [--allow-clean-merges]
+set -euo pipefail
+export PATH=/usr/bin:/bin LC_ALL=C
+umask 077
+die() { printf 'INCOMPLETE  %s\n' "$*" >&2; exit 2; }
+[[ $# == 3 || ( $# == 4 && $4 == --allow-clean-merges ) ]] || die 'need BASE..TIP REPO SIGNERS [--allow-clean-merges]'
+[[ $1 =~ ^([a-f0-9]{40}|[a-f0-9]{64})\.\.([a-f0-9]{40}|[a-f0-9]{64})$ ]] || die 'full pins required'
+base=${BASH_REMATCH[1]} tip=${BASH_REMATCH[2]}
+[[ ${#base} -eq ${#tip} && -f $3 && ! -L $3 && ! -L $2 && ! -L $2/.git ]] || die 'invalid input'
+judge=$(dirname "$(realpath -- "$0")")/.cache/judge
+root=$(realpath -e -- "$2")
+if [[ -d $root/.git ]]; then root=$root/.git; fi
+source=$root/objects
+[[ -d $source && ! -L $source && ! -L $source/pack ]] || die 'unsafe object directory'
+view=$(mktemp -d /tmp/gitrange.XXXXXXXX)
+trap 'find -P "$view" -depth -delete' EXIT
+head -c 1048577 -- "$3" >"$view/policy"
+cd "$view"
+mkdir refs objects objects/pack writes
+printf 'ref: refs/heads/unused\n' >HEAD
+if [[ ${#base} == 64 ]]; then
+    printf '[core]\nrepositoryformatversion=1\n[extensions]\nobjectformat=sha256\n' >config
+fi
+shopt -s nullglob
+loose=("$source"/[a-f0-9][a-f0-9])
+packs=("$source"/pack/pack-*.{idx,pack})
+if (( ${#loose[@]} )); then
+    find -P "${loose[@]}" ! -type f ! -type d -print -quit >unsafe || die 'store scan'
+    [[ ! -s unsafe ]] || die 'unsafe loose object'
+    ln -s -- "${loose[@]}" objects/
+fi
+for path in "${packs[@]}"; do
+    [[ -f $path && ! -L $path && $path =~ /pack/pack-[a-f0-9]+\.(idx|pack)$ ]] || die 'unsafe pack'
+done
+if (( ${#packs[@]} )); then ln -s -- "${packs[@]}" objects/pack/; fi
+
+gitcmd=(env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+        GIT_ATTR_NOSYSTEM=1 GIT_ALLOW_PROTOCOL= /usr/bin/git --git-dir=. --no-replace-objects --no-lazy-fetch)
+run_git() { timeout 120 "${gitcmd[@]}" "$@" 2>>errors; }
+run_git rev-list --topo-order --objects --no-object-names "$base" "$tip" >ids || die 'history walk failed'
+# Cat-file can synthesize the empty tree even when the store lacks it.
+empty=$(run_git hash-object -t tree --stdin </dev/null) || die 'empty tree hash'
+if grep -Fxq "$empty" ids; then
+    run_git cat-file --batch-all-objects --batch-check='%(objectname)' --unordered >inventory || die 'inventory failed'
+    grep -Fxq "$empty" inventory || die 'missing empty tree'
+fi
+
+mode=strict
+: >matches
+if [[ $# == 4 ]]; then
+    mode=replay
+    reader=("${gitcmd[@]}")
+    gitcmd=(env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+            GIT_ATTR_NOSYSTEM=1 GIT_ALLOW_PROTOCOL= GIT_OBJECT_DIRECTORY="$view/writes"
+            GIT_ALTERNATE_OBJECT_DIRECTORIES="$view/objects" /usr/bin/git --git-dir=.
+            --no-replace-objects --no-lazy-fetch --attr-source="$empty" -c core.attributesFile=/dev/null
+            -c merge.renames=true -c merge.renameLimit=0 -c merge.directoryRenames=conflict -c merge.renormalize=false)
+    run_git version >&2 || die 'Git version'
+    run_git rev-list --merges --parents "$1" >merges || die 'merge walk failed'
+    while read -r oid left right extra; do
+        [[ -z $extra && $left != "$right" ]] || continue
+        rc=0
+        run_git merge-base --all "$left" "$right" >bases || rc=$?
+        (( rc < 2 )) || die 'merge base failed'
+        [[ $rc == 0 && $(wc -l <bases) == 1 ]] || continue
+        run_git merge-tree --write-tree --no-messages -Xfind-renames=50% -Xno-renormalize \
+            "$left" "$right" >tree || rc=$?
+        (( rc < 2 )) || die 'merge failed'
+        read -r computed <tree || die 'no merge tree'
+        recorded=$(run_git rev-parse "$oid^{tree}") || die 'tree lookup'
+        if [[ $rc == 0 && $computed == "$recorded" ]]; then
+            printf '%s %s %s %s\n' "$oid" "$left" "$right" "$computed" >>matches
+        else
+            printf 'Refused replay %s\n' "$oid" >&2
+            run_git diff-tree -r --no-renames --no-ext-diff --no-textconv --name-only \
+                "$computed" "$recorded" >&2 || die 'tree comparison'
+        fi
+    done <merges
+    gitcmd=("${reader[@]}")
+fi
+[[ ! -s errors ]] || die 'Git warning'
+# Buffer the verdict until both producers and the reader have exited.
+produce() {
+    printf 'GRS3%s\n%s\n%s\n' "$base" "$tip" "$(wc -c <policy)" || return 2
+    cat policy || return 2
+    printf '%s\n' "$mode" || return 2
+    run_git cat-file --batch <ids || return 2
+    [[ ! -s errors ]] || return 2
+    printf 'objects-end\n' || return 2
+    cat matches || return 2
+    printf 'complete\n'
+}
+set +e
+produce | timeout 240 "$judge" >decision
+status=("${PIPESTATUS[@]}")
+set -e
+(( status[0] == 0 && status[1] <= 1 )) || die 'Git stream or verifier failed'
+cat decision || exit 2
+exit "${status[1]}"
