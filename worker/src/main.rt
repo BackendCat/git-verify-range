@@ -2,7 +2,7 @@
 #![targets("x86_64-linux")]
 
 use std::io::{self, Read};
-use gitrange::review;
+use gitrange::{review, annotate};
 
 #[unconfined]
 fn main() -> u8 {
@@ -60,8 +60,9 @@ fn judge() -> Option<()> {
 
     let (rows, ancestor, approved) = review(&graph, base, tip, waive, &valid, &allowed);
     println!("range {} {} {}", rows.len(), ancestor, approved);
-    for &i in &rows {
-        println!("commit {} {} {}", i, valid.get(i)?, allowed.get(i)?);
+    let report = annotate(&rows, &valid, &allowed);
+    for &(i, good, listed) in &report {
+        println!("commit {} {} {}", i, good, listed);
     }
     for i in 0..word()? {
         let (good, listed) = evidence(&keys, true)?;

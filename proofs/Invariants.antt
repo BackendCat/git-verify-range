@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.gitrange.crate.given use reachable-given, linked-given, difference-given, authorized-given
-from Rattle.gitrange.specs use scan, linked as any_link, choose, every
+from Rattle.gitrange.crate.given use annotate-given, reachable-given, linked-given, difference-given, authorized-given
+from Rattle.gitrange.specs use attach, scan, linked as any_link, choose, every
 from RattleGenerated.Prelude use length, [], ◌≡◌, ◌++◌, ◌+◌
 
 abbrev pub reachable {𝓁} : reachable-given {𝓁, _}
@@ -24,4 +24,10 @@ difference = record {
 abbrev pub authorized {𝓁} : authorized-given {𝓁, _}
 authorized = record {
   loop-index = λ now. every now.valid.now now.allowed.now now.index-iterator ≡ every now.valid.now now.allowed.now now.rows.now;
+}
+
+abbrev pub annotate {𝓁} : annotate-given {𝓁, _}
+annotate = record {
+  loop-i = λ now. now.report ++ attach now.valid.now now.allowed.now now.i-iterator
+    ≡ attach now.valid.now now.allowed.now now.rows.now;
 }

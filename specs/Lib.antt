@@ -215,3 +215,34 @@ decision g base tip waive v a = (forward, backward)
       let signed = collect v a (rows g base tip) (λ i present.
             let pair = (exact g base tip i).0 (omega (unique g base tip i)) in policy.2 i pair.0 pair.1) in
       elim policy.1 [ inl w ↦ grind_qf | inr path ↦ grind_qf ((paths g tip base bound).1 path) ]
+
+abbrev pub Row : Type 0
+Row = ℕ × Bool × Bool
+
+abbrev pub attach : List Bool → List Bool → List ℕ → List Row
+attach v a [] = []
+attach v a (i ∷ rest) = (i, bit v i, bit a i) ∷ attach v a rest
+
+abbrev pub positions : List Row → List ℕ
+positions [] = []
+positions (row ∷ rest) = row.0 ∷ positions rest
+
+abbrev pub Faithful : List Bool → List Bool → List Row → Type 0
+Faithful v a [] = Unit {0}
+Faithful v a (row ∷ rest) = (row.1 ≡ bit v row.0) × (row.2 ≡ bit a row.0) × Faithful v a rest
+
+preserve : (v a : List Bool) (xs : List ℕ) →
+  (positions (attach v a xs) ≡ xs) × Faithful v a (attach v a xs)
+preserve v a [] = (refl, tt)
+preserve v a (i ∷ rest) =
+  let valid = preserve v a rest in
+  (grind_qf (valid.0), (refl, refl, valid.1))
+
+pub reported : (g : Graph) (base tip : ℕ) (v a : List Bool) →
+  let report = attach v a (rows g base tip) in
+  Faithful v a report ×
+  ((i : ℕ) → (count i (positions report) ≤ 1) ×
+    ((count i (positions report) ≡ 1) ↔ ((i < length g) × New g base tip i)))
+reported g base tip v a =
+  let same = preserve v a (rows g base tip) in
+  (same.1, λ i. rw (same.0) (unique g base tip i, exact g base tip i))
