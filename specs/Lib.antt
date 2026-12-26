@@ -1,0 +1,212 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌-◌
+from native.Bool use eqb
+from native.List use drop, get_or-drop, length, get_or, get_or-append, get_or-append_right, get_or-eq_default, length-append
+from std.Bool use Bool, true, false, not, cond, ◌||◌, ◌&&◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Path use refl, ◌≡◌
+
+-- Position i lists the children of commit i. Children precede their parents.
+abbrev pub Graph : Type 0
+Graph = List (List ℕ)
+
+abbrev pub has : ℕ → List ℕ → Bool
+has i [] = false
+has i (j ∷ rest) = eqb i j || has i rest
+
+pub data Reaches (g : Graph) (root : ℕ) : ℕ → Type 0 where
+  origin : {i : ℕ} → i ≡ root → Reaches g root i
+  parent : {i : ℕ} (child : ℕ) → child < i → has child (get_or g i []) ≡ true →
+    Reaches g root child → Reaches g root i
+
+abbrev pub New : Graph → ℕ → ℕ → ℕ → Type 0
+New g base tip i = Reaches g tip i × (Reaches g base i → ⊥)
+
+abbrev pub bit : List Bool → ℕ → Bool
+bit marks i = get_or marks i false
+
+abbrev pub linked : List Bool → List ℕ → Bool
+linked marks [] = false
+linked marks (c ∷ rest) = bit marks c || linked marks rest
+
+abbrev pub mark : ℕ → List Bool → List ℕ → Bool
+mark root marks links = eqb (length marks) root || linked marks links
+
+abbrev pub scan : ℕ → List Bool → Graph → List Bool
+scan root marks [] = marks
+scan root marks (links ∷ rest) = scan root (marks ++ [ mark root marks links ]) rest
+
+abbrev pub Marks : Graph → ℕ → List Bool → Type 0
+Marks g root marks = (i : ℕ) → i < length marks → (bit marks i ≡ true) ↔ Reaches g root i
+
+witness : (marks : List Bool) (links : List ℕ) → linked marks links ≡ true →
+  (c : ℕ) × (c < length marks) × (has c links ≡ true) × (bit marks c ≡ true)
+witness marks [] present = absurd (grind_qf)
+witness marks (c ∷ rest) present =
+  let cases : (bit marks c ≡ true) ⊎ (linked marks rest ≡ true) = grind_qf in
+  elim cases [
+    inl hit ↦ (c, grind_qf (get_or-eq_default marks false {n = c}), grind_qf, hit)
+  | inr later ↦ let w = witness marks rest later in (w.0, w.1, grind_qf (w.2), w.3)
+  ]
+
+follow : (marks : List Bool) (links : List ℕ) (c : ℕ) → has c links ≡ true →
+  bit marks c ≡ true → linked marks links ≡ true
+follow marks [] c listed hit = grind_qf
+follow marks (j ∷ rest) c listed hit = grind_qf (follow marks rest c)
+
+arrive : (g : Graph) (r : ℕ) (m : List Bool) → Marks g r m →
+  Reaches g r (length m) → mark r m (get_or g (length m) []) ≡ true
+arrive g r m good (origin same) = grind_qf
+arrive g r m good (parent c prior edge path) =
+  grind_qf (follow m (get_or g (length m) []) c edge ((good c prior).1 path))
+
+advance : (g : Graph) (r : ℕ) (m : List Bool) → Marks g r m →
+  (mark r m (get_or g (length m) []) ≡ true) ↔ Reaches g r (length m)
+advance g r m good = (go, arrive g r m good)
+  where
+    go : mark r m (get_or g (length m) []) ≡ true → Reaches g r (length m)
+    go hit =
+      let cases : (length m ≡ r) ⊎ (linked m (get_or g (length m) []) ≡ true) = grind_qf in
+      elim cases [
+        inl same ↦ origin same
+      | inr found ↦ let w = witness m (get_or g (length m) []) found in
+          parent w.0 w.1 w.2 ((good w.0 w.1).0 w.3)
+      ]
+
+extend : (g : Graph) (r : ℕ) (m : List Bool) (links : List ℕ) →
+  Marks g r m → get_or g (length m) [] ≡ links → Marks g r (m ++ [ mark r m links ])
+extend g r m links good at i bound =
+  let more = [ mark r m links ] in
+  let cases : (i < length m) ⊎ (i ≡ length m) = omega (length-append m more) in
+  elim cases [
+    inl prior ↦ rw (get_or-append m more false i prior) (good i prior)
+  | inr last ↦ rw (last, get_or-append_right m more false (length m) (omega),
+        showZero (length m), ← at) (advance g r m good)
+  ]
+  where
+    showZero : (n : ℕ) → n - n ≡ 0
+    showZero n = omega
+
+scan-marks : (g : Graph) (r : ℕ) (m : List Bool) (rest : Graph) →
+  Marks g r m → drop (length m) g ≡ rest → Marks g r (scan r m rest)
+scan-marks g r m [] good tail = good
+scan-marks g r m (links ∷ rest) good tail =
+  let entry : get_or g (length m) [] ≡ links = grind_qf (get_or-drop (length m) g 0 []) in
+  let next = m ++ [ mark r m links ] in
+  let suffix : drop (length next) g ≡ rest = grind (length-append, drop_one g (length m)) in
+  scan-marks g r next rest (extend g r m links good entry) suffix
+  where
+    drop_one : (xs : Graph) (i : ℕ) → drop (suc i) xs ≡ drop 1 (drop i xs)
+    drop_one [] zero = refl
+    drop_one [] (suc i) = refl
+    drop_one (x ∷ xs) zero = refl
+    drop_one (x ∷ xs) (suc i) = drop_one xs i
+
+scan-size : (r : ℕ) (m : List Bool) (rest : Graph) →
+  length (scan r m rest) ≡ length m + length rest
+scan-size r m [] = omega
+scan-size r m (links ∷ rest) =
+  omega (length-append m [ mark r m links ], scan-size r (m ++ [ mark r m links ]) rest)
+
+pub paths : (g : Graph) (r i : ℕ) → i < length g →
+  (bit (scan r [] g) i ≡ true) ↔ Reaches g r i
+paths g r i bound =
+  scan-marks g r [] g (λ j h. absurd omega) refl i (omega (scan-size r [] g))
+
+abbrev pub choose : List Bool → ℕ → List Bool → List ℕ
+choose base i [] = []
+choose base i (t ∷ rest) =
+  cond (t && not (bit base i)) [ i ] [] ++ choose base (suc i) rest
+
+abbrev pub rows : Graph → ℕ → ℕ → List ℕ
+rows g base tip = choose (scan base [] g) 0 (scan tip [] g)
+
+abbrev pub count : ℕ → List ℕ → ℕ
+count i [] = 0
+count i (x ∷ xs) = cond (eqb i x) 1 0 + count i xs
+
+before : (b : List Bool) (i : ℕ) (ts : List Bool) (k : ℕ) →
+  k < i → count k (choose b i ts) ≡ 0
+before b i [] k lt = refl
+before b i (t ∷ rest) k lt = grind_qf (before b (suc i) rest k (omega))
+
+occurrences : (b : List Bool) (i : ℕ) (ts : List Bool) (j : ℕ) →
+  count (i + j) (choose b i ts) ≡ cond (bit ts j && not (bit b (i + j))) 1 0
+occurrences b i [] j = refl
+occurrences b i (t ∷ rest) zero = grind_qf (before b (suc i) rest i (omega))
+occurrences b i (t ∷ rest) (suc j) = grind_qf (occurrences b (suc i) rest j)
+
+pub multiplicity : (g : Graph) (base tip i : ℕ) →
+  count i (rows g base tip) ≡ cond (bit (scan tip [] g) i && not (bit (scan base [] g) i)) 1 0
+multiplicity g base tip i = grind_qf (occurrences (scan base [] g) 0 (scan tip [] g) i)
+
+pub exact : (g : Graph) (base tip i : ℕ) →
+  (count i (rows g base tip) ≡ 1) ↔ ((i < length g) × New g base tip i)
+exact g base tip i = (forward, backward)
+  where
+    forward : count i (rows g base tip) ≡ 1 → (i < length g) × New g base tip i
+    forward once =
+      let seen : bit (scan tip [] g) i ≡ true = grind_qf (multiplicity g base tip i) in
+      let valid : i < length g = grind_qf (scan-size tip [] g, get_or-eq_default (scan tip [] g) false {n = i}) in
+      (valid, ((paths g tip i valid).0 seen,
+        λ p. absurd (grind_qf (multiplicity g base tip i, (paths g base i valid).1 p))))
+    backward : (i < length g) × New g base tip i → count i (rows g base tip) ≡ 1
+    backward pair =
+      let fresh : bit (scan base [] g) i ≡ true → ⊥ = λ hit. pair.1.1 ((paths g base i pair.0).0 hit) in
+      grind_qf (multiplicity g base tip i, (paths g tip i pair.0).1 pair.1.0)
+
+pub unique : (g : Graph) (base tip i : ℕ) → count i (rows g base tip) ≤ 1
+unique g base tip i = grind_qf (multiplicity g base tip i)
+
+-- Evidence is keyed by position in the same immutable object table.
+abbrev pub every : List Bool → List Bool → List ℕ → Bool
+every valid allowed [] = true
+every valid allowed (i ∷ rest) = bit valid i && bit allowed i && every valid allowed rest
+
+abbrev pub ancestor : Graph → ℕ → ℕ → Bool
+ancestor g base tip = bit (scan tip [] g) base
+
+abbrev pub approve : Graph → ℕ → ℕ → Bool → List Bool → List Bool → Bool
+approve g base tip waive valid allowed =
+  (waive || ancestor g base tip) && every valid allowed (rows g base tip)
+
+abbrev pub Permitted : List Bool → List Bool → ℕ → Type 0
+Permitted valid allowed i = (bit valid i ≡ true) × (bit allowed i ≡ true)
+
+abbrev pub Policy : Graph → ℕ → ℕ → Bool → List Bool → List Bool → Type 0
+Policy g base tip waive valid allowed =
+  ((waive ≡ true) ⊎ Reaches g tip base) ×
+  ((i : ℕ) → i < length g → New g base tip i → Permitted valid allowed i)
+
+each : (v a : List Bool) (xs : List ℕ) → every v a xs ≡ true →
+  (i : ℕ) → 0 < count i xs → Permitted v a i
+each v a [] ok i present = absurd omega
+each v a (j ∷ rest) ok i present =
+  let cases : (i ≡ j) ⊎ (0 < count i rest) = grind_qf in
+  elim cases [
+    inl same ↦ (grind_qf, grind_qf)
+  | inr later ↦ each v a rest (grind_qf) i later
+  ]
+
+collect : (v a : List Bool) (xs : List ℕ) →
+  ((i : ℕ) → 0 < count i xs → Permitted v a i) → every v a xs ≡ true
+collect v a [] good = refl
+collect v a (i ∷ rest) good =
+  let here = good i (grind_qf) in
+  let later = collect v a rest (λ j present. good j (grind_qf)) in
+  grind_qf (here.0, here.1)
+
+pub decision : (g : Graph) (base tip : ℕ) (waive : Bool) (v a : List Bool) → base < length g →
+  (approve g base tip waive v a ≡ true) ↔ Policy g base tip waive v a
+decision g base tip waive v a bound = (forward, backward)
+  where
+    forward : approve g base tip waive v a ≡ true → Policy g base tip waive v a
+    forward ok =
+      let cases : (waive ≡ true) ⊎ (ancestor g base tip ≡ true) = grind_qf in
+      (elim cases [ inl w ↦ inl w | inr hit ↦ inr ((paths g tip base bound).0 hit) ],
+        λ i h fresh. each v a (rows g base tip) (grind_qf) i (omega ((exact g base tip i).1 (h, fresh))))
+    backward : Policy g base tip waive v a → approve g base tip waive v a ≡ true
+    backward policy =
+      let signed = collect v a (rows g base tip) (λ i present.
+            let pair = (exact g base tip i).0 (omega (unique g base tip i)) in policy.1 i pair.0 pair.1) in
+      elim policy.0 [ inl w ↦ grind_qf | inr path ↦ grind_qf ((paths g tip base bound).1 path) ]
