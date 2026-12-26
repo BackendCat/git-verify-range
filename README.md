@@ -102,8 +102,8 @@ The Action runs git-verify-range 0.2.2. It reads large files in 64 KiB blocks.
 If your workflow still uses 0.1.0, update the revision after `@`. That version holds whole files in memory and can exhaust the runner.
 Both versions stop at files over 2,000,000,000 bytes.
 
-The bare clone gets the history without checking out the application.
-Every new commit needs a listed signature. Read refusals in the job summary.
+The bare clone skips checkout. Every new commit needs a listed signature.
+Long job summaries omit the middle of the report. Run locally to see all refusals.
 After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEPLOYED_SHA` only after deployment.
 
 ## Install
