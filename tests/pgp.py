@@ -47,6 +47,9 @@ class OpenPGP(unittest.TestCase):
         self.assertNotEqual(row["gnupg"]["signer"], self.pin)
         run = self.repo.run(TOOL, self.base + ".." + self.tip, *self.options, "--json")
         self.assertTrue(json.loads(run.stdout)["approved"])
+        text = self.repo.run(TOOL, self.base + ".." + self.tip, *self.options).stdout
+        self.assertIn(b"GnuPG pinned primary " + self.pin.encode(), text)
+        self.assertNotIn(b"unsupported", text)
 
     def test_refuse(self):
         bad = self.repo.write(self.body + b"\xff")

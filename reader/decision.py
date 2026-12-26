@@ -22,11 +22,14 @@ def decide(report, history, args, pgp):
             if replay:
                 row["replay"] = replay.compare(node)
                 row["accepted"] = row["replay"]["status"] == "clean"
+            elif len(node.parents) == 2:
+                row["hint"] = ("Require a release signature or use --allow-clean-merges "
+                               "to check the tree with Git. Every side still needs approval.")
             continue
         if node.bot:
             row["hint"] = "Possible bot update. Review and sign locally with an allowed key."
         elif row["status"] == Status.UNSIGNED or row["algorithm"] == "openpgp":
-            row["hint"] = ("Possible web squash, rebase or edit. No allowed author signature. "
+            row["hint"] = ("Possible web squash, rebase or edit. No allowed release signature. "
                            "Preserve signed commits or review and sign the rewritten commit locally.")
 
     if not (replay or pgp):

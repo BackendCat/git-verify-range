@@ -94,10 +94,8 @@ def render(report):
     lines.append(f"New commits  {len(report['commits'])}")
     for row in report["commits"]:
         kind = "merge" if len(row["parents"]) > 1 else "commit"
-        lines.append(f"{kind} {describe(row)}")
-        if "gnupg" in row:
-            proof = row["gnupg"]
-            lines.append(f"  GnuPG {proof['status']} {proof.get('primary', '')}".rstrip())
+        outcome = "accept" if row["accepted"] else "refuse"
+        lines.append(f"{outcome} {kind} {describe(row)}")
         if "hint" in row:
             lines.append("  " + row["hint"])
         if "replay" in row:
@@ -111,6 +109,12 @@ def render(report):
 
 
 def describe(row):
+    if "gnupg" in row:
+        proof = row["gnupg"]
+        details = f"{row['oid']} GnuPG {proof['status']}"
+        if "primary" in proof:
+            details += f" primary {proof['primary']} signer {proof['signer']}"
+        return details
     fields = [row["oid"], row["status"], row["algorithm"], row["fingerprint"], *row["principals"]]
     return " ".join(filter(None, fields))
 
