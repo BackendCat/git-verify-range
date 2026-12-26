@@ -179,7 +179,7 @@ full IDs, since a name can point elsewhere a moment later.
 |---|---|
 | 0 | With `--signers`, every new commit passed. Build TIP by its ID. A successful `--propose` only writes a draft. |
 | 1 | Refused. Each commit that is the reason is marked. |
-| 2 | It could not be checked: a wrong call, a shallow or partial clone, replaced or missing objects. Standard error says what to do. |
+| 2 | The check or the write failed. Check standard error for a wrong call, a shallow or partial clone, replaced or missing objects, or a full disk. |
 | 3 | BASE and TIP are the same commit, so there was nothing to check. |
 
 ## Compared to
