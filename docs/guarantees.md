@@ -40,7 +40,7 @@ or version request says nothing about approval.
 
 | Promise | Held by | Where |
 |---|---|---|
-| A merge without a signature that counts is taken only if Git, with its default settings, makes the same files from the same two parents, without a conflict. | tests | [tests/merges.py](../tests/merges.py) |
+| Without a signature that counts, a merge needs two distinct parents with one merge base. Git must replay it cleanly with the same tree. | tests | [tests/merges.py](../tests/merges.py) |
 | Both sides of such a merge are checked commit by commit. | proof, by the same rule as above, and tests | `decision`; `test_an_unsigned_side` |
 | No setting or attribute of the repository changes how the merge is made. | tests | `test_attributes_resolve_no_conflict` |
 

@@ -33,10 +33,9 @@ REFUSED: 1 of 2 new commits. Don't build b658eeda725465f10b1c3ea10c23adee4ca02fa
 
 `git merge --verify-signatures` checks only the tip. It accepts this one if you list Ann's key in `gpg.ssh.allowedSignersFile`.
 
-On a server, use full commit IDs from the fetch and check before checkout.
-The server below has both files from [Install](#install) on PATH. With `--allow-clean-merges`, it accepts an unsigned merge
-if Git can replay it cleanly with the same tree. This can bring in an old signed branch.
-Omit the option if the merge itself must be signed.
+Check full commit IDs from the fetch before checkout. Put both [files](#install) on PATH.
+`--allow-clean-merges` accepts an unsigned merge only if Git reproduces its tree without conflict from two distinct parents with exactly one merge base.
+New commits on both sides must pass. This can admit an old signed branch. Omit the option to require signed merges.
 
 <!-- server -->
 ```bash
@@ -61,7 +60,7 @@ GitHub accepts signatures by an account key or GitHub itself. This program check
 | Somebody in a stolen account adds a key, or edits a file on the web page, where GitHub signs | takes it | stops it |
 | A stolen admin account switches the rule off | takes it | stops it |
 | A force push replaces the history | needs the rule "Block force pushes" | stops it |
-| A merge signed by GitHub | checks incoming commits too | `--allow-clean-merges` permits a clean replay with the same tree |
+| A merge signed by GitHub | checks incoming commits too | needs `--allow-clean-merges` and the replay conditions above |
 | A squash, rebase or bot update | unsigned commits can block even a squash GitHub would sign | stops commits without a listed signature |
 | The laptop with the key is stolen | takes it | takes it |
 
