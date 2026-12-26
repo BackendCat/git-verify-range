@@ -1,11 +1,11 @@
 --- a/program/src/stream.rt
 +++ b/program/src/stream.rt
-@@ -339,7 +339,7 @@
+@@ -379,7 +379,7 @@
          if read(1)? != vec![b'\n'] {
              return Err(String::from(UNEXPECTED));
          }
--        if id_of(wide, kind, &body) != id {
-+        if id_of(wide, kind, &body).len() != id.len() {
+-        if actual != id {
++        if actual.len() != id.len() {
              return Err(format!("the bytes of {} don't have this ID. The repository is damaged.", printable(&id)));
          }
          if kind == b"commit" {

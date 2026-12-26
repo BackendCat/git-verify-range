@@ -5,6 +5,10 @@
 #![targets("x86_64-linux")]
 #![total]
 
+mod stream;
+
+pub use stream::{Parts, add, finish, start};
+
 const BLOCK_BYTES: usize = 64;
 
 const INITIAL_STATE: [u32; 5] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];

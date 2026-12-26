@@ -259,10 +259,15 @@ fn line() -> Result<Bytes, String> {
     Ok(bytes)
 }
 
-fn read(n: usize) -> Result<Bytes, String> {
+fn check_size(n: usize) -> Result<(), String> {
     if n > LARGEST {
         return Err(String::from("a file has more than 2 GB"));
     }
+    Ok(())
+}
+
+fn read(n: usize) -> Result<Bytes, String> {
+    check_size(n)?;
     let mut bytes = vec![0u8; n];
     io::stdin().read_exact(&mut bytes).map_err(|_| String::from(CUT))?;
     Ok(bytes)
@@ -318,6 +323,34 @@ impl Contents {
     }
 }
 
+// A file contributes only its ID. Keep its canonical Git header in the hash.
+fn blob_id(wide: bool, n: usize) -> Result<Bytes, String> {
+    check_size(n)?;
+    let header = format!("blob {}\0", n);
+    // Complete the header block in the first read. Later reads can then
+    // go straight to the compressor without copying the end of a block.
+    let first = n.min(65536 - header.len());
+    let mut block = header.into_bytes();
+    block.extend_from_slice(&read(first)?);
+    let mut left = n - first;
+    if wide {
+        let mut parts = sha256::add(sha256::start(), &block).ok_or(UNEXPECTED)?;
+        while left > 0 {
+            let take = left.min(65536);
+            parts = sha256::add(parts, &read(take)?).ok_or(UNEXPECTED)?;
+            left -= take;
+        }
+        return Ok(objects::id_text(&sha256::finish(&parts)));
+    }
+    let mut parts = sha1::add(sha1::start(), &block).ok_or(UNEXPECTED)?;
+    while left > 0 {
+        let take = left.min(65536);
+        parts = sha1::add(parts, &read(take)?).ok_or(UNEXPECTED)?;
+        left -= take;
+    }
+    Ok(objects::id_text(&sha1::finish(&parts)))
+}
+
 fn id_of(wide: bool, kind: &[u8], body: &[u8]) -> Bytes {
     if kind == b"commit" {
         return objects::id_text(&objects::oid(wide, body));
@@ -347,11 +380,18 @@ fn objects_of_git(
             return Err(String::from(UNEXPECTED));
         }
         let (id, kind) = (fields[0].to_vec(), fields[1]);
-        let body = read(number(fields[2])?)?;
+        let n = number(fields[2])?;
+        let (body, actual) = if kind == b"blob" && n > 65536 {
+            (Vec::new(), blob_id(wide, n)?)
+        } else {
+            let body = read(n)?;
+            let actual = id_of(wide, kind, &body);
+            (body, actual)
+        };
         if read(1)? != vec![b'\n'] {
             return Err(String::from(UNEXPECTED));
         }
-        if id_of(wide, kind, &body) != id {
+        if actual != id {
             return Err(format!("the bytes of {} don't have this ID. The repository is damaged.", printable(&id)));
         }
         if kind == b"commit" {
