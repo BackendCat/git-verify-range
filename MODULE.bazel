@@ -11,18 +11,15 @@ local_path_override(
     path = ".cache/upstream/rattle",  # .bazelrc has this path too.
 )
 
-# SHA-256 and SHA-512.
-bazel_dep(name = "passhash")
-git_override(
-    module_name = "passhash",
+# Only the command needs these sources. Library users need no extra root overrides.
+# The portable builder reads an indented name as the module name.
+git_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:git.bzl", "git_repository")
+git_repository(name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.3.0",
+    commit = "6b1ea952a0d8c188460449b521560f891eab5dfa",  # v0.3.0
 )
 
-# Ed25519.
-bazel_dep(name = "ratchet")
-git_override(
-    module_name = "ratchet",
+git_repository(name = "ratchet",
     remote = "https://github.com/BackendCat/ratchet.git",
-    tag = "v0.4.1",  # e320c70d620b98b5526a4dc93f07e94832b7fdd8
+    commit = "e320c70d620b98b5526a4dc93f07e94832b7fdd8",  # v0.4.1
 )
