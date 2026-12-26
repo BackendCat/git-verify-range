@@ -1,6 +1,6 @@
 //! Git SHA-1 IDs per FIPS 180-4, section 6.1.2. No collision detection.
 //! Block loading, padding and serialization adapted from passhash 63cf776
-//! hashing/sha256 (MIT), derived from RustCrypto sha2 0.11.3 (see NOTICES).
+//! hashing/sha256 (MIT), derived from RustCrypto sha2 0.11.3 (see LICENSES).
 
 #![targets("x86_64-linux")]
 #![total]

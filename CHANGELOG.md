@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0 - 2026-12-26
+
+The first version. [docs/guarantees.md](docs/guarantees.md) lists what it promises, and what holds each promise.
+
+- `git verify-range BASE..TIP --signers FILE` tells whether every new commit was signed with an SSH key of the kind Ed25519 that the file names.
+- `--allow-clean-merges` also takes a merge that Git makes again with the same files, such as those of GitHub's button.
+- `--propose` writes such a file from the keys in a range, for a person to check.
+- The status is 0 for yes, 1 for refused, 2 if it could not be checked, and 3 if there was nothing to check.

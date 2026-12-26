@@ -1,11 +1,28 @@
-module(name = "git_verify_range")
+"""Checks that somebody on a list signed every new commit of a Git range, in Rattle."""
+
+module(
+    name = "git_verify_range",
+    version = "0.1.0",
+)
 
 bazel_dep(name = "rattle")
 local_path_override(
     module_name = "rattle",
-    path = ".cache/upstream/rattle",
+    path = ".cache/upstream/rattle",  # .bazelrc has this path too.
 )
 
-bazel_dep(name = "ratchet")
-
+# SHA-256.
 bazel_dep(name = "passhash")
+git_override(
+    module_name = "passhash",
+    remote = "https://github.com/BackendCat/passhash.git",
+    tag = "v0.2.1",
+)
+
+# Ed25519 and SHA-512.
+bazel_dep(name = "ratchet")
+git_override(
+    module_name = "ratchet",
+    remote = "https://github.com/BackendCat/ratchet.git",
+    tag = "v0.3.0",
+)

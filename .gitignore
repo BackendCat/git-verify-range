@@ -1,7 +1,6 @@
-/.cache/
+.cache/
+.scratch/
 /bazel-*
 /MODULE.bazel.lock
 __pycache__/
-*.pyc
 /tests/refused/work/
-.scratch/

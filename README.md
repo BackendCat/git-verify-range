@@ -1,146 +1,135 @@
-# gitrange
+# git-verify-range
 
-Check a Git update against a release team's public keys. Run this
-from a trusted installation, outside the supplied repository.
+Checks on your own server, before it builds or deploys, that somebody on your list signed every new commit.<br>
+Whoever steals a GitHub account can push with it, but can't sign with the SSH key on your laptop.
 
-## Static SSH check
+[![proved build](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml)
+[![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-```sh
-./gitrange-static "$approved..$candidate" "$snapshot" "$release_keys"
-./gitrange-static "$approved..$candidate" "$snapshot" "$release_keys" --allow-clean-merges
+## Example
+
+A server that updates itself from GitHub every few minutes, with the check in between:
+
+<!-- script -->
+```bash
+#!/bin/bash
+set -euo pipefail
+cd /srv/app
+git fetch --quiet origin main
+running=$(git rev-parse HEAD)
+wanted=$(git rev-parse FETCH_HEAD)
+[ "$running" != "$wanted" ] || exit 0
+git verify-range "$running..$wanted" --signers /etc/app/signers --allow-clean-merges
+git checkout --quiet --detach "$wanted"     # only after status 0
 ```
 
-One static Rattle executable reads Git's batch stream. A Bash script
-isolates Git and waits for both processes. It needs GNU utilities and
-Git. It runs without Python. It requires ancestry and reports each
-new commit, its SSH status or Git replay, and a verified key blob when
-available. Use the exit code and the final summary together.
+Somebody got into Ann's account and pushed. Ann worked on, and signed the next commit. The server stays where it is:
 
-## Extended check
-
-Use the Python adapter with the same executable for JSON, comparison
-with a local tag name, a deliberate ancestry waiver or external GnuPG.
-
-```sh
-./gitrange "$approved..$candidate" --repo "$snapshot" --signers "$release_keys"
-./gitrange "$approved..$candidate" --repo "$snapshot" --signers "$release_keys" --json
+<!-- output -->
+```text
+ok      fb225d18fa1d126b1080b70a73d177e9461ba2d8  ann@example.org  "Round the tax per line"
+REFUSED e28ffc367f2d2fb6bf660a3aea6d2348bb2c60ff  not signed  "Update dependencies"
+REFUSED: 1 of 2 new commits. Don't build fb225d18fa1d126b1080b70a73d177e9461ba2d8
 ```
 
-Use two full lowercase IDs of the same width, 40 for SHA-1 or 64 for
-SHA-256. Retain the approved ID and release policy outside the vendor
-tree. The default repository is the current directory. Give a checkout
-root with a .git directory or a bare repository. No checkout or fetch
-takes place. Supply a stable snapshot, including both complete histories.
+**Git's own option would have taken it.** `git merge --verify-signatures` looks at the last commit only, and that one is signed.
 
-To check a release name too, add `--tag v2.0`. The local tag must point
-to the exact candidate ID. For an annotated tag this means the tag
-object ID. Use an independently retained ID. Learning both from the
-same mutable name cannot detect a move. Tag signatures are reported
-separately. Build the returned commit ID, even if the name changes.
+## Do you need it, if GitHub requires signed commits?
 
-## Default SSH rule
+GitHub asks for a signature by any key of the account, or by GitHub itself. This program asks for one by a key that you wrote down.
 
-* Visit every parent, including every side of a merge. Require an
-  allowed signature on the merge and on every other new commit.
-  A signed tag cannot cover an unsigned commit.
-* Require the approved commit to be an ancestor. Equal commits have
-  no new rows. With `--allow-non-ancestor`, a rollback can also have
-  no new rows. Use this option deliberately.
-* Supply a static subset of the Git SSH allowed signers format. For
-  example, replace PUBLIC_KEY_BASE64 with the public key blob.
+| What happens | GitHub's rule | This program |
+|---|---|---|
+| A stolen token pushes an unsigned commit | stops it | stops it |
+| Somebody in a stolen account adds a key, or edits a file on the web page, where GitHub signs | takes it | stops it |
+| A stolen admin account switches the rule off | takes it | stops it |
+| A force push replaces the history | needs the rule "Block force pushes" | stops it |
+| The button "Create a merge commit" | takes it | with `--allow-clean-merges`: takes it if Git makes the same files again |
+| The buttons "Squash" and "Rebase", and bots such as Dependabot | takes what GitHub signs | **stops it, each time** |
+| The laptop with the key is stolen | takes it | takes it |
+
+**You don't need it** if nothing of yours builds outside GitHub: whoever can push can also change a workflow in the repository, and the check with it.
+It doesn't fit if your team squashes, or signs with OpenPGP keys, RSA keys or security keys.
+
+## Install
+
+You need x86-64 Linux with AVX2 (`grep -c avx2 /proc/cpuinfo` prints more than 0), Bash, GNU coreutils, and Git 2.38 or later.
+
+```sh
+curl -LO https://github.com/BackendCat/git-verify-range/releases/download/v0.1.0/git-verify-range-0.1.0-linux-x86_64.tar.gz
+curl -LO https://github.com/BackendCat/git-verify-range/releases/download/v0.1.0/git-verify-range-0.1.0-linux-x86_64.tar.gz.sha256
+sha256sum -c git-verify-range-0.1.0-linux-x86_64.tar.gz.sha256 && tar -xf git-verify-range-0.1.0-linux-x86_64.tar.gz
+sudo install git-verify-range-0.1.0-linux-x86_64/git-verify-range* /usr/local/bin/
+```
+
+The two files belong together: a script that runs Git, and the program that judges. Whether GitHub built them from this repository:
+`gh attestation verify git-verify-range-0.1.0-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`.
+
+## The list
+
+One line for each person, in the form of Git's `allowed_signers`:
 
 ```text
-release@example.org namespaces="git" ssh-ed25519 PUBLIC_KEY_BASE64
+ann@example.org namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFk...
 ```
 
-Principals are comma-separated labels. A listed key can sign the entire
-range. Author and committer fields grant no authority. The namespace
-option may be omitted. Blank lines, comments and public key comments
-are accepted. Duplicate keys, certificates, time limits, other options
-and other policy key types cause an error. Maintain a separate, current
-list of authorized keys. No revocation service or clock is consulted.
-
-Check SSHSIG v1, namespace git, no reserved bytes, SHA-256 or SHA-512,
-and strict Ed25519. Refuse other algorithms including RSA, OpenPGP
-and X.509. GitHub web signatures use OpenPGP. There is no hosting-key
-exception. A hosting badge cannot identify an authorized individual.
-
-## Optional evidence
-
-To accept a merge whose tree Git can reproduce exactly, add
-`--allow-clean-merges`. This trusts your Git version. It requires
-two distinct parents, one best common ancestor, a conflict-free
-merge and equal full tree IDs. The parent order is significant.
-The program still checks every new commit on both sides. Review
-the reported file names if the trees differ. See the
-[replay settings and limits](docs/trust.md#git-replay).
-
-The option gives no assurance about the merge author, message, time
-or review of the combined code. Keep the default if you need those
-bytes signed. A web squash or rebase makes new commits. The object
-cannot reliably distinguish that rewrite from a local edit. Preserve
-the original signed commits, or review and sign the new commits
-locally. Do the same for Dependabot and Renovate updates. A bot
-label or a web service signature grants no authority.
-
-To accept OpenPGP signatures with external GnuPG evidence, supply
-a binary public key export and one or more full v4 primary key
-fingerprints. Keep both outside the update. For example, with one pin
+Let the history propose it:
 
 ```sh
-./gitrange "$approved..$candidate" --repo "$snapshot" \
-  --openpgp-keyring "$public_keys" --openpgp-signer "$primary_fingerprint"
+git verify-range "$(git rev-parse HEAD~50)..$(git rev-parse HEAD)" --propose > signers
 ```
 
-Repeat `--openpgp-signer` to authorize another primary. Add
-`--signers` to allow SSH keys too. Each authorized key can sign any
-commit. [Review the GnuPG contract](docs/trust.md#external-openpgp)
-before enabling it.
+It writes each key with its fingerprint and the names in its commits, behind a `#`. **Ask each person for the fingerprint by phone or chat**, and then
+remove the `#`. A thief's key would stand there too.
 
-## Reading a decision
+Keep the list and the script on the server, where a push can't change them. If somebody leaves, remove the line. What already runs stays.
 
-| Exit | Meaning |
+Take over a commit by Dependabot with your own signature: `git cherry-pick -S ID`.
+
+## Calls
+
+`git verify-range BASE..TIP --signers FILE [--repo FOLDER] [--allow-clean-merges]`. BASE is what you trust already, TIP is what you want to build. Both are
+full IDs, since a name can point elsewhere a moment later.
+
+| Status | |
 |---|---|
-| 0 | Complete and approved |
-| 1 | Complete and refused by the release rule |
-| 2 | Bad arguments, different tag, missing data or incomplete check |
+| 0 | Every new commit counts. Build TIP by its ID. |
+| 1 | Refused. Each commit that is the reason is marked. |
+| 2 | It could not be checked: a wrong call, a shallow or partial clone, replaced or missing objects. Standard error says what to do. |
+| 3 | BASE and TIP are the same commit, so there was nothing to check. |
 
-Require success and complete output. A killed process gives no approval.
-JSON includes the supplied objects, peeled base and tip, ancestry,
-waiver, policy file SHA-256, local object counts, tags and commit rows.
-An incomplete evaluation returns an error. Argument errors go to stderr.
+## Compared to
 
-Each row gives an ID and signature status. Commit rows include parent IDs.
-An allowed signature is valid and its key is listed. Unlisted means valid
-under a different key. Unsigned, unsupported and invalid are separate
-results. A fingerprint on an unverified row is a claim. Principal labels
-are returned for verified, listed keys. Check the policy hash against
-the policy snapshot used for the decision.
+- **A line with `git log --format=%G?`** knows every kind of key and needs no installation. Many such lines give 0 for an empty range, after a force
+  push, or if Git fails. If yours doesn't, you gain mostly the merges.
+- **[verify-commits](https://github.com/bitcoin/bitcoin/tree/master/contrib/verify-commits)** of Bitcoin Core does the same for OpenPGP keys.
+- **[sequoia-git](https://gitlab.com/sequoia-pgp/sequoia-git)** and **[guix git authenticate](https://guix.gnu.org/manual/en/html_node/Invoking-guix-git-authenticate.html)**
+  use OpenPGP and keep the list in the repository, where signed commits change it. That is better for a project with many users.
+- **[gittuf](https://github.com/gittuf/gittuf)** also records which commit was meant for which branch. All who push have to use it.
 
-In JSON, `status`, `valid`, `allowed` and `ssh_approved` describe the
-SSH check. A row with `status: unsupported` can carry separate
-`gnupg` evidence. A `replay` entry gives the Git result, including
-tree IDs when available. Use `accepted` for the combined row decision
-and `approved` for the complete range decision. Ancestry still applies.
-Record the Git version, OpenPGP pins and keyring digest when used.
+## Guarantees
 
-See [trusted inputs and limits](docs/trust.md), [the proof](docs/graph.md)
-and [the design](docs/design.md).
+The program is written in [Rattle](https://github.com/anthropics/rattle), a language like Rust with a proof checker. A build with proofs checks that an approval
+means: TIP comes after BASE, and each commit that TIP has and BASE has not is one that counts, TIP included. It also checks what a
+good signature is, down to the bytes of the commit. Reading Git's output, clean merges and the script are tested, not proved. [Each promise and what holds it](docs/guarantees.md).
 
-## Building
+## Limits
 
-Use the shared Rattle workspace with rattle, ratchet, passhash and this
-module mounted as gitrange. Build `@gitrange//worker:judge` with proofs
-and test `@gitrange//:vectors`, `@gitrange//objects:vectors` and
-`@gitrange//legacy:vectors`. Copy the resulting Linux x86-64 executable
-to `.cache/judge` beside this README. Keep that directory private to the
-installation. The worker and reader must come from the same revision.
-Use /usr/bin/git with --no-lazy-fetch. The extended CLI also
-needs /usr/bin/python3 version 3.11 or later. The project does not ship a binary.
+- Only SSH keys of the kind `ssh-ed25519`. Others are refused by name.
+- **A signature doesn't say what a commit was meant for.** Somebody in a stolen account can move `main` to an unfinished branch of yours, if it is
+  signed and comes after BASE.
+- It trusts BASE. What was wrong before the first check stays.
+- The author in a commit isn't compared with the name in the list.
+- Submodules and files in Git LFS aren't checked.
+- It reads the whole history each time: 83,000 commits (git/git) take 1.3 seconds on a laptop.
 
-Run tests/cases.py, tests/stream.py, tests/merges.py, tests/pgp.py,
-tests/faults.py and
-tests/histories.py in a disposable directory. They use Git, ssh-keygen
-and GnuPG with synthetic identities. The
-public comparison also needs jq, the three bare clones named in
-tests/public.sh and an unrelated allowed signers file named release.
+## Documentation
+
+- [What it promises, and what it doesn't](docs/guarantees.md)
+- [How to build, prove and test](CONTRIBUTING.md)
+- [Changes](CHANGELOG.md)
+
+## License
+
+MIT, see [LICENSE](LICENSE). The licences of others in the program are in the archive of each release.
