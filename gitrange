@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Check every new commit under one independent SSH release policy."""
+"""Check every new commit under an independent release policy."""
 
 import argparse
 import json
@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reader import openpgp
 from reader.contents import verify_contents
 from reader.decision import decide
 from reader.history import History
@@ -21,7 +22,9 @@ from reader.store import Incomplete, check, git_directory, object_id, open_store
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("interval", metavar="BASE..TIP", help="full SHA-1 or SHA-256 object IDs")
-    parser.add_argument("--signers", required=True, type=Path, help="trusted SSH allowed signers file")
+    parser.add_argument("--signers", type=Path, help="trusted SSH allowed signers file")
+    parser.add_argument("--openpgp-keyring", type=Path, help="offline binary public key export for GnuPG")
+    parser.add_argument("--openpgp-signer", action="append", help="allowed v4 primary fingerprint (repeatable)")
     parser.add_argument("--repo", default=".", help="bare repository or checkout root")
     parser.add_argument("--tag", help="also require this local tag to point to the TIP object")
     parser.add_argument("--allow-non-ancestor", action="store_true", help="waive ancestry, keep all signature checks")
@@ -52,7 +55,9 @@ def evaluate(args):
     check(separator and len(base) in (40, 64), "supply BASE..TIP as full object IDs")
     object_id(base.encode(), len(base))
     object_id(tip.encode(), len(base))
-    policy, digest, raw = load_policy(args.signers)
+    pgp = openpgp.policy(args.openpgp_keyring, args.openpgp_signer)
+    check(args.signers or pgp, "supply a release policy")
+    policy, digest, raw = load_policy(args.signers) if args.signers else ({}, None, b"")
     home = git_directory(args.repo)
     if args.tag is not None:
         compare_tag(home, args.tag, tip)
@@ -60,7 +65,7 @@ def evaluate(args):
         history = History(store, base, tip)
         contents = verify_contents(history)
         report = review(history, policy, raw, args.allow_non_ancestor)
-        decide(report, history, args)
+        decide(report, history, args, pgp)
     report.update(complete=True, contents=contents, base_object=base, tip_object=tip, tag_name=args.tag,
                   object_format=store.algorithm, policy_sha256=digest)
     return report
@@ -70,8 +75,12 @@ def render(report):
     if not report["complete"]:
         return "INCOMPLETE  " + report["error"]
     heading = "APPROVE" if report["approved"] else "REFUSE"
-    lines = [f"{heading}  {report['base']}..{report['tip']}",
-             f"Policy SHA256 {report['policy_sha256']}"]
+    lines = [f"{heading}  {report['base']}..{report['tip']}"]
+    if report["policy_sha256"]:
+        lines.append(f"Policy SHA256 {report['policy_sha256']}")
+    if report["openpgp"]:
+        rules = report["openpgp"]
+        lines.append(f"GnuPG keyring SHA256 {rules['keyring_sha256']} pins {' '.join(rules['pins'])}")
     contents = report["contents"]
     lines.append(f"Rehashed  {contents['trees']} trees, {contents['blobs']} blobs")
     if contents["external_gitlinks"]:
@@ -86,6 +95,9 @@ def render(report):
     for row in report["commits"]:
         kind = "merge" if len(row["parents"]) > 1 else "commit"
         lines.append(f"{kind} {describe(row)}")
+        if "gnupg" in row:
+            proof = row["gnupg"]
+            lines.append(f"  GnuPG {proof['status']} {proof.get('primary', '')}".rstrip())
         if "hint" in row:
             lines.append("  " + row["hint"])
         if "replay" in row:
