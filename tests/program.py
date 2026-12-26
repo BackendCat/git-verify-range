@@ -179,11 +179,14 @@ class NotChecked(Case):
         for changed in body.replace(signature, signature + b"\n" + signature), body + b"\0hidden", body.replace(b"\n\n", b"\nparent " + self.base.encode() + b"\n\n", 1):
             self.repo.check(self.base, self.repo.write(changed), status=2)
 
+    def test_missing_commit_names_the_id(self):
+        for missing in ("0" * 40, self.repo.empty):
+            self.repo.check(missing, self.tip, status=2, says=f"there is no commit {missing} in")
+            self.repo.check(self.base, missing, status=2, says=f"there is no commit {missing} in")
+
     def test_calls(self):
         for base, tip in ("main", self.tip), (self.base[:12], self.tip), (self.base, "HEAD"):
             self.repo.check(base, tip, status=2, says="git rev-parse NAME")
-        self.repo.check("0" * 40, self.tip, status=2, says="there is no commit")
-        self.repo.check(self.repo.empty, self.tip, status=2, says="there is no commit")
         for call in (), (f"{self.base}..{self.tip}",), ("--signers",), (f"{self.base}..{self.tip}", "--signer", "x"):
             self.repo.run(PROGRAM, *call, status=2)
         self.assertIn(b"Status:", self.repo.run(PROGRAM, "--help").stdout)

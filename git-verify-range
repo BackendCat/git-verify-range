@@ -93,8 +93,10 @@ failed() {
 }
 run() { "${git[@]}" "$@" 2>errors; }
 
-base=$(run rev-parse --verify --quiet --end-of-options "$base^{commit}") || die "there is no commit $base in $repo"
-tip=$(run rev-parse --verify --quiet --end-of-options "$tip^{commit}") || die "there is no commit $tip in $repo. Fetch it first."
+resolved=$(run rev-parse --verify --quiet --end-of-options "$base^{commit}") || die "there is no commit $base in $repo"
+base=$resolved
+resolved=$(run rev-parse --verify --quiet --end-of-options "$tip^{commit}") || die "there is no commit $tip in $repo. Fetch it first."
+tip=$resolved
 
 run rev-list --topo-order "$base" "$tip" >commits || failed "the history can't be read"
 run rev-list "$base..$tip" >new || failed "the history can't be read"
