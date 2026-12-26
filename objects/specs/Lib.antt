@@ -1,0 +1,30 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, [], cond, drop, eqb, false, leb, length, ltb, not, take, true,
+    ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌
+from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
+from Rattle.legacy.specs use sha1
+from Rattle.sha256.specs use sha256
+
+abbrev pub Bytes : Type 0
+Bytes = List ℕ
+
+-- A 64-bit length takes at most twenty decimal digits.
+unfoldable pub decimal : ℕ → ℕ → Bytes
+decimal n zero = []
+decimal n (suc fuel) =
+  cond (ltb n 10) [] (decimal (n / 10) fuel) ++ [ 48 + n % 10 ]
+
+abbrev pub frame : Bool → Bytes → Bytes
+frame tag body =
+  cond tag [ 116, 97, 103, 32 ] [ 99, 111, 109, 109, 105, 116, 32 ]
+    ++ decimal (length body) 20 ++ [ 0 ] ++ body
+
+abbrev pub oid : Bool → Bool → Bytes → Bytes
+oid wide tag body = cond wide (sha256 (frame tag body)) (sha1 (frame tag body))
+
+-- Finish a line at every LF, preserving the distinction between a final LF and EOF.
+abbrev pub lines : List Bytes → Bytes → Bytes → (List Bytes × Bytes)
+lines done line [] = (done, line)
+lines done line (b ∷ rest) =
+  cond (eqb b 10) (lines (done ++ [ line ]) [] rest) (lines done (line ++ [ b ]) rest)

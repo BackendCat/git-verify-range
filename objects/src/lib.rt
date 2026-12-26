@@ -1,0 +1,54 @@
+//! Git commit and tag bytes. No character decoding or newline conversion.
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn oid(wide: bool, tag: bool, body: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.oid wide tag body.now }
+{
+    let bytes = frame(tag, body);
+    if wide {
+        sha256::sha256(&bytes).to_vec()
+    } else {
+        legacy::sha1(&bytes).to_vec()
+    }
+}
+
+#[total]
+fn frame(tag: bool, body: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.frame tag body.now }
+{
+    let mut bytes = if tag { b"tag ".to_vec() } else { b"commit ".to_vec() };
+    bytes.extend_from_slice(&decimal(body.len(), 20));
+    bytes.push(0);
+    bytes.extend_from_slice(body);
+    bytes
+}
+
+#[total]
+fn decimal(n: usize, fuel: usize) -> Vec<u8>
+    ensures { result ≡ specs.decimal n fuel }
+{
+    if fuel == 0 {
+        return Vec::new();
+    }
+    let mut bytes = if n < 10 { Vec::new() } else { decimal(n / 10, fuel - 1) };
+    bytes.push(48 + (n % 10) as u8);
+    bytes
+}
+
+#[total]
+pub fn lines(body: &[u8]) -> (Vec<Vec<u8>>, Vec<u8>)
+    ensures { result ≡ specs.lines [] [] body.now }
+{
+    let mut done = Vec::new();
+    let mut line = Vec::new();
+    for &b in body {
+        if b == b'\n' {
+            done.push(line);
+            line = Vec::new();
+        } else {
+            line.push(b);
+        }
+    }
+    (done, line)
+}

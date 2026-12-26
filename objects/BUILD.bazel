@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "objects",
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//legacy",
+        "@passhash//hashing/sha256",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(name = "vectors", size = "small", crate = ":objects")

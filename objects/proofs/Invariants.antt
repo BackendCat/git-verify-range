@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget, ℕ, [], ◌≡◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.objects.crate.given use lines-given
+use Rattle.objects.specs as spec
+
+abbrev pub decimal-size : ℕ → ℕ → ℕ
+decimal-size n fuel = fuel
+
+abbrev pub lines {𝓁} : lines-given {𝓁, _}
+lines = record {
+  loop-b = λ now. spec.lines now.done now.line now.b-iterator ≡ spec.lines [] [] now.body.now;
+}
