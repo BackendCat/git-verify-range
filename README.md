@@ -71,10 +71,10 @@ These lines fetch the program and a small history with the two commits from abov
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.1.1/git-verify-range-0.1.1-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c git-verify-range-0.1.1-linux-x86_64.tar.gz.sha256 &&
-  tar -xf git-verify-range-0.1.1-linux-x86_64.tar.gz &&
-  cd git-verify-range-0.1.1-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2.0/git-verify-range-0.2.0-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c git-verify-range-0.2.0-linux-x86_64.tar.gz.sha256 &&
+  tar -xf git-verify-range-0.2.0-linux-x86_64.tar.gz &&
+  cd git-verify-range-0.2.0-linux-x86_64 &&
   git clone -q examples/history.bundle app &&
   base=$(git -C app rev-parse HEAD~2) &&
   tip=$(git -C app rev-parse HEAD) &&
@@ -84,7 +84,7 @@ curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.1
 
 `sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git, and the program that judges.
 
-Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.1.1-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.2.0-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
 
 ## The list
 
@@ -103,7 +103,15 @@ git verify-range "$(git rev-parse HEAD~50)..$(git rev-parse HEAD)" --propose > s
 It writes each key with its fingerprint and the names in its commits, behind a `#`. **Ask each person for the fingerprint by phone or chat**, and then
 remove the `#`. A thief's key would stand there too.
 
+Before enforcing the list, try this on the branch **after** a rebase or squash.
+Standard error counts unsigned commits, OpenPGP headers and other unusable signatures outside the proposal.
+An OpenPGP header proves nothing here. GitHub may sign a web merge itself.
+A squash replaces the original commits, and a rebase may leave new ones unsigned.
+Check the final IDs. Review a bot's changes before you sign them.
+
 Keep the list and the script on the server, where a push can't change them. If somebody leaves, remove the line. What already runs stays.
+On rotation, confirm the new fingerprint independently. Remove the old key to refuse it on every new commit.
+Dates in commits cannot establish when a key was revoked. There is no lookup of revoked keys.
 
 Take over a commit by Dependabot with your own signature: `git cherry-pick -S ID`.
 

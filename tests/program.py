@@ -188,6 +188,20 @@ class Lists(Case):
         self.repo.signers.unlink()
         self.repo.check(self.base, self.tip, status=2, says="can't be read")
 
+    def test_mixed_proposal(self):
+        run = lambda tip: self.repo.run(PROGRAM, f"{self.base}..{tip}", "--propose")
+        self.assertEqual(run(self.tip).stderr, b"")
+        unsigned = self.repo.commit([self.tip], None, "OpenPGP")
+        second = self.repo.commit([unsigned], None)
+        body = self.repo.body(self.repo.commit([second], None))
+        foreign = self.repo.write(body.replace(b"\n\n", b"\ngpgsig -----BEGIN PGP SIGNATURE-----\n\n", 1))
+        last = self.repo.commit([foreign], "damaged")
+        answer = run(last)
+        self.assertEqual(answer.stderr, b"Outside the proposal: 2 unsigned, 1 with an OpenPGP header (unchecked), 1 other or damaged.\n")
+        self.assertNotIn(b"Outside", answer.stdout)
+        self.assertIn(b"the only kind that is checked: 4.", answer.stdout)
+        self.assertFalse(self.repo.run(PROGRAM, f"{self.base}..{last}", "--signers", self.repo.signers, status=1).stderr)
+
     def test_proposal(self):
         last = self.repo.commit([self.repo.commit([self.tip], "eve")], None)
         text = self.repo.run(PROGRAM, f"{self.base}..{last}", "--propose").stdout.decode()

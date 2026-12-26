@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - 2026-12-26
+
+Try `--propose` before requiring SSH signatures. Standard error now separates
+unsigned commits from unchecked OpenPGP headers and other unusable signatures.
+The proposed file and acceptance rules are unchanged.
+
 ## 0.1.1 - 2026-12-26
 
 The archive includes the README, its documents, a Git bundle and a list of signers. The example has an unsigned commit below a signed one.

@@ -42,12 +42,18 @@ pub fn judge() -> Result<u8, String> {
     let mut evidence = vec![false; commits.len()];
     let mut refused = 0usize;
     let mut foreign = false;
+    let mut unsigned = 0usize;
+    let mut pgp = 0usize;
+    let mut other = 0usize;
     for &at in &new {
         let (id, body, _) = &commits[at];
         let verdict = by_signature(&asked.policy, wide, id, body);
         if asked.propose {
-            if let Verdict::Unlisted(key) = &verdict {
-                println!("{} {}", text(key), text(id));
+            match &verdict {
+                Verdict::Unlisted(key) => println!("{} {}", text(key), text(id)),
+                Verdict::Bad(reason) if reason == UNSIGNED => unsigned += 1,
+                Verdict::Bad(reason) if reason == PGP => pgp += 1,
+                _ => other += 1,
             }
             continue;
         }
@@ -61,11 +67,14 @@ pub fn judge() -> Result<u8, String> {
         evidence[at] = good;
         if !good {
             refused += 1;
-            foreign |= who.starts_with("signed with OpenPGP");
+            foreign |= who == PGP;
         }
         println!("{} {}  {}  \"{}\"", if good { "ok     " } else { "REFUSED" }, text(id), who, subject(body));
     }
     if asked.propose {
+        if unsigned + pgp + other > 0 {
+            eprintln!("Outside the proposal: {} unsigned, {} with an OpenPGP header (unchecked), {} other or damaged.", unsigned, pgp, other);
+        }
         return Ok(0);
     }
 
@@ -133,6 +142,9 @@ fn canonical(encoded: &[u8]) -> bool {
 
 // ---- One commit
 
+const UNSIGNED: &str = "not signed";
+const PGP: &str = "signed with OpenPGP, which isn't checked here";
+
 enum Verdict {
     /// By this name in the file of signers.
     Signed(Bytes),
@@ -143,10 +155,10 @@ enum Verdict {
 fn by_signature(policy: &[Entry], wide: bool, id: &[u8], body: &[u8]) -> Verdict {
     let (_, _, _, armor) = objects::parse(wide, body);
     if armor.is_empty() {
-        return Verdict::Bad(String::from("not signed"));
+        return Verdict::Bad(String::from(UNSIGNED));
     }
     if armor.starts_with(b"-----BEGIN PGP ") {
-        return Verdict::Bad(String::from("signed with OpenPGP, which isn't checked here"));
+        return Verdict::Bad(String::from(PGP));
     }
     if !armor.starts_with(b"-----BEGIN SSH SIGNATURE-----\n") {
         return Verdict::Bad(String::from("a signature of an unknown kind"));
