@@ -94,7 +94,7 @@ fn evidence(keys: &[[u8; 32]], selected: bool) -> Option<(bool, bool)> {
 fn word() -> Option<usize> {
     let mut bytes = [0u8; 4];
     io::stdin().read_exact(&mut bytes).ok()?;
-    Some(u32::from_le_bytes(bytes) as usize)
+    Some(u32::from_be_bytes(bytes) as usize)
 }
 
 #[unconfined]
