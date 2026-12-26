@@ -30,6 +30,13 @@ class Merges(Case):
         merge = self.repo.commit([left, side], None, files={b"a": b"1", b"b": b"2"})
         self.repo.check(base, merge, OPTION, status=1, says=f"REFUSED {side}")
 
+    def test_any_signed_branch_can_be_merged(self):
+        """What docs/guarantees.md names as not promised: nobody has to have meant this branch for main."""
+        forgotten = self.repo.commit([self.base], files={b"experiment": b"1"})
+        merge = self.repo.commit([self.tip, forgotten], None, files={b"experiment": b"1"})
+        self.repo.check(self.tip, merge, status=1)
+        self.repo.check(self.tip, merge, OPTION, says="APPROVED: 2 new commits")
+
     def test_a_conflict(self):
         base, left, right = self.sides({b"x": b"old\n"}, {b"x": b"left\n"}, {b"x": b"right\n"})
         with_marks = self.repo.run("git", "merge-tree", "--write-tree", left, right, status=1).stdout.split()[0].decode()

@@ -24,7 +24,7 @@ git verify-range "$running..$wanted" --signers /etc/app/signers --allow-clean-me
 git checkout --quiet --detach "$wanted"     # only after status 0
 ```
 
-Somebody got into Ann's account and pushed. Ann worked on, and signed the next commit. The server stays where it is:
+Somebody pushed from Ann's account. Ann worked on, and signed the next commit. The server stays where it is:
 
 <!-- output -->
 ```text
@@ -49,7 +49,7 @@ GitHub asks for a signature by any key of the account, or by GitHub itself. This
 | The buttons "Squash" and "Rebase", and bots such as Dependabot | takes what GitHub signs | **stops it, each time** |
 | The laptop with the key is stolen | takes it | takes it |
 
-**You don't need it** if nothing of yours builds outside GitHub: whoever can push can also change a workflow in the repository, and the check with it.
+**You don't need it** if nothing of yours builds outside GitHub: whoever can push can also change the workflow that checks.
 It doesn't fit if your team squashes, or signs with OpenPGP keys, RSA keys or security keys.
 
 ## Install
@@ -117,9 +117,9 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 ## Limits
 
 - Only SSH keys of the kind `ssh-ed25519`. Others are refused by name.
-- **A signature doesn't say what a commit was meant for.** Somebody in a stolen account can move `main` to an unfinished branch of yours, if it is
-  signed and comes after BASE.
-- It trusts BASE. What was wrong before the first check stays.
+- **A signature doesn't say what a commit was meant for.** Somebody in a stolen account can take a forgotten branch of yours into `main`, if you
+  signed it. With `--allow-clean-merges` the button is enough for that.
+- What was wrong in BASE before the first check stays.
 - The author in a commit isn't compared with the name in the list.
 - Submodules and files in Git LFS aren't checked.
 - It reads the whole history each time: 83,000 commits (git/git) take 1.3 seconds on a laptop.

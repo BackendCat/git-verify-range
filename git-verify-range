@@ -56,7 +56,7 @@ base=${BASH_REMATCH[1]} tip=${BASH_REMATCH[2]}
 [[ ${#base} == "${#tip}" ]] || die "the two IDs have different lengths"
 [[ $mode == propose || -n $signers ]] || die "--signers FILE is missing: whose signature counts?"
 [[ $mode == check || -z $signers$merges ]] || die "--propose goes with no other option but --repo"
-[[ -z $signers || ( -f $signers && -r $signers ) ]] || die "$signers can't be read"
+[[ -z $signers || ( -r $signers && ! -d $signers ) ]] || die "$signers can't be read"
 checker=$(dirname "$(realpath -- "$0")")/git-verify-range-checker
 [[ -x $checker ]] || die "$checker is missing. It has to be in the same folder as this script."
 

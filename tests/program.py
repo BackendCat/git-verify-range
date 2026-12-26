@@ -165,6 +165,10 @@ class Lists(Case):
             self.repo.signers.write_text(text, newline="")
             self.repo.check(self.base, self.tip, says=" ann")
 
+    def test_list_from_a_pipe(self):
+        call = f'"$0" {self.base}..{self.tip} --signers <(cat signers)'
+        self.repo.run("bash", "-c", call, PROGRAM)
+
     def test_lines_that_say_more_than_is_checked(self):
         key = self.repo.public("ann")
         for option in 'valid-before="19990101"', 'namespaces="file"', "cert-authority", 'namespaces="git",valid-after="20990101"':
@@ -209,7 +213,8 @@ class Surroundings(Case):
         self.repo.git("worktree", "add", "-q", "tree with space", self.tip)
         self.repo.git("commit-graph", "write", "--reachable")
         self.repo.git("repack", "-qad")
-        for folder in ".", ".git", "borrowed", "tree with space":
+        (self.repo.path / "below").mkdir()
+        for folder in ".", ".git", "borrowed", "tree with space", "below":
             self.repo.check(self.base, self.tip, "--repo", folder)
 
     def test_as_a_command_of_git(self):

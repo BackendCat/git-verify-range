@@ -89,6 +89,12 @@ class Server(Case):
         self.push(self.repo.commit([self.repo.commit([self.tip], None)]))
         self.repo.git("-C", "app", "-c", f"gpg.ssh.allowedSignersFile={self.repo.signers}", "pull", "-q", "--ff-only", "--verify-signatures")
 
+    def test_a_line_with_git_log(self):
+        line = '! git log --format=%G? "$0" | grep -qv G'
+        unsigned = self.repo.commit([self.repo.commit([self.tip], None)])
+        for span, status in (f"{self.tip}..{unsigned}", 1), (f"{self.tip}..{self.tip}", 0), (f"{self.tip}..{self.base}", 0), ("no..such", 0):
+            self.repo.run("bash", "-c", line, span, status=status)
+
     def test_statuses_and_versions(self):
         text = README.read_text()
         help_text = self.repo.run(PROGRAM, "--help").stdout.decode()
