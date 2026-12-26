@@ -52,14 +52,14 @@ def evaluate(args):
     check(separator and len(base) in (40, 64), "supply BASE..TIP as full object IDs")
     object_id(base.encode(), len(base))
     object_id(tip.encode(), len(base))
-    policy, digest = load_policy(args.signers)
+    policy, digest, raw = load_policy(args.signers)
     home = git_directory(args.repo)
     if args.tag is not None:
         compare_tag(home, args.tag, tip)
     with open_store(home, len(base)) as store:
         history = History(store, base, tip)
         contents = verify_contents(history)
-        report = review(history, policy, args.allow_non_ancestor)
+        report = review(history, policy, raw, args.allow_non_ancestor)
         decide(report, history, args)
     report.update(complete=True, contents=contents, base_object=base, tip_object=tip, tag_name=args.tag,
                   object_format=store.algorithm, policy_sha256=digest)

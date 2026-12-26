@@ -1,7 +1,7 @@
 """Git SSHSIG v1 framing per OpenSSH PROTOCOL.sshsig. Ratchet checks the signature."""
 
 from base64 import b64decode, b64encode
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from hashlib import sha256
 from struct import pack, unpack
@@ -35,10 +35,15 @@ class Evidence:
     wide: bool = False
     payload: bytes = b""
 
+    armor: bytes = b""
+
     def wire(self):
+        header = field(self.armor)
+        if self.algorithm == "openpgp":
+            return header + word(2) + field(self.payload)
         if self.refusal:
-            return word(0)
-        return word(1) + self.key + self.signature + word(self.wide) + field(self.payload)
+            return header + word(0)
+        return header + word(1) + self.key + self.signature + word(self.wide)
 
     def describe(self, policy, valid, listed):
         check(listed == (self.key in policy), "key membership disagreement")
@@ -69,7 +74,7 @@ def load_policy(path):
         except Incomplete as exc:
             raise Incomplete(f"signer line {line_number} - {exc}") from exc
     check(keys, "empty signer file")
-    return keys, sha256(raw).hexdigest()
+    return keys, sha256(raw).hexdigest(), raw
 
 
 def policy_line(line):
@@ -90,6 +95,11 @@ def policy_line(line):
 def inspect(armor, payload):
     if armor is None:
         return Evidence()
+    return replace(classify(armor), armor=armor,
+                   payload=payload if armor.startswith(b"-----BEGIN PGP ") else b"")
+
+
+def classify(armor):
     if armor.startswith(b"-----BEGIN PGP "):
         return Evidence("openpgp", Status.UNSUPPORTED)
     if armor.startswith(b"-----BEGIN SIGNED MESSAGE-----"):
@@ -97,12 +107,12 @@ def inspect(armor, payload):
     if not armor.startswith(BEGIN):
         return Evidence("unknown", Status.INVALID)
     try:
-        return ssh(armor, payload)
+        return ssh(armor)
     except ValueError:
         return Evidence("ssh", Status.INVALID)
 
 
-def ssh(armor, payload):
+def ssh(armor):
     lines = armor.removesuffix(b"\n").split(b"\n")
     expect(len(armor) <= 64 * 1024 and lines[0] == BEGIN and lines[-1] == END)
     raw = decode(b"".join(lines[1:-1]))
@@ -125,7 +135,7 @@ def ssh(armor, payload):
     signature = signed.take()
     expect(len(signature) == 64 and signed.done())
 
-    return Evidence(ED.decode(), None, fingerprint, public, signature, digest == b"sha512", payload)
+    return Evidence(ED.decode(), None, fingerprint, public, signature, digest == b"sha512")
 
 
 def word(n):

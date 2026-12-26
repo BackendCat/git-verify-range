@@ -11,7 +11,7 @@ fn main() -> u8 {
 
 #[unconfined]
 fn judge() -> Option<()> {
-    if word()? != 0x47520001 {
+    if word()? != 0x47520002 {
         return None;
     }
     let count = word()?;
@@ -22,24 +22,39 @@ fn judge() -> Option<()> {
         return None;
     }
 
+    let wide = flag()?;
+    let policy = objects::policy(&field()?);
+    if policy.len() != word()? {
+        return None;
+    }
     let mut keys = Vec::new();
-    for _ in 0..word()? {
+    for (names, blob) in policy {
         let mut key = [0u8; 32];
         io::stdin().read_exact(&mut key).ok()?;
+        if names != field()? || blob != objects::encoded_key(&key) || listed(&keys, &key) {
+            return None;
+        }
         keys.push(key);
     }
 
-    let mut graph = Vec::new();
-    for parent in 0..count {
+    let mut ids = Vec::new();
+    let mut graph: Vec<Vec<usize>> = Vec::new();
+    for _ in 0..count {
+        ids.push(field()?);
+        graph.push(Vec::new());
+    }
+    let mut parents = Vec::new();
+    for child in 0..count {
         let mut links = Vec::new();
         for _ in 0..word()? {
-            let child = word()?;
-            if child >= parent {
+            let parent = word()?;
+            if parent <= child || parent >= graph.len() {
                 return None;
             }
-            links.push(child);
+            graph[parent].push(child);
+            links.push(parent);
         }
-        graph.push(links);
+        parents.push(links);
     }
 
     // An old signature can be expensive and cannot affect the decision.
@@ -50,7 +65,12 @@ fn judge() -> Option<()> {
     let mut next = pending.next();
     for i in 0..count {
         let selected = next == Some(&i);
-        let (good, listed) = evidence(&keys, selected)?;
+        let mut links = Vec::new();
+        links.push(header(b"tree ", &field()?));
+        for &parent in parents.get(i)? {
+            links.push(header(b"parent ", ids.get(parent)?));
+        }
+        let (good, listed) = evidence(&keys, selected, wide, false, ids.get(i)?, links)?;
         valid.push(good);
         allowed.push(listed);
         if selected {
@@ -65,7 +85,11 @@ fn judge() -> Option<()> {
         println!("commit {} {} {}", i, good, listed);
     }
     for i in 0..word()? {
-        let (good, listed) = evidence(&keys, true)?;
+        let id = field()?;
+        let mut links = Vec::new();
+        links.push(header(b"object ", &field()?));
+        links.push(header(b"type ", &field()?));
+        let (good, listed) = evidence(&keys, true, wide, true, &id, links)?;
         println!("tag {} {} {}", i, good, listed);
     }
     if io::stdin().read(&mut [0u8; 1]).ok()? != 0 {
@@ -76,26 +100,58 @@ fn judge() -> Option<()> {
 }
 
 #[unconfined]
-fn evidence(keys: &[[u8; 32]], selected: bool) -> Option<(bool, bool)> {
-    if !flag()? {
-        return Some((false, false));
+fn header(name: &[u8], value: &[u8]) -> Vec<u8> {
+    let mut line = name.to_vec();
+    line.extend_from_slice(value);
+    line
+}
+
+#[unconfined]
+fn field() -> Option<Vec<u8>> {
+    let length = word()?;
+    if length > 8 * 1024 * 1024 {
+        return None;
+    }
+    let mut bytes = vec![0u8; length];
+    io::stdin().read_exact(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+#[unconfined]
+fn evidence(
+    keys: &[[u8; 32]], selected: bool, wide: bool, tag: bool, id: &[u8], expected: Vec<Vec<u8>>,
+) -> Option<(bool, bool)> {
+    let body = field()?;
+    if &objects::id_text(&objects::oid(wide, tag, &body))[..] != id {
+        return None;
+    }
+    let (ok, links, payload, armor) = objects::parse(wide, tag, &body);
+    if !ok || links != expected || armor != field()? {
+        return None;
+    }
+    match word()? {
+        0 => return Some((false, false)),
+        1 => {}
+        2 => {
+            if payload != field()? || !armor.starts_with(b"-----BEGIN PGP SIGNATURE-----") {
+                return None;
+            }
+            return Some((false, false));
+        }
+        _ => return None,
     }
     let mut key = [0u8; 32];
     let mut signature = [0u8; 64];
     io::stdin().read_exact(&mut key).ok()?;
     io::stdin().read_exact(&mut signature).ok()?;
-
-    let wide = flag()?;
-    let length = word()?;
-    if length > 8 * 1024 * 1024 {
+    let sha512 = flag()?;
+    if objects::flatten(&armor) != objects::envelope(&key, sha512, &signature) {
         return None;
     }
-    let mut payload = vec![0u8; length];
-    io::stdin().read_exact(&mut payload).ok()?;
     if !selected {
         return Some((false, false));
     }
-    Some(check(keys, &key, wide, &payload, &signature))
+    Some(check(keys, &key, sha512, &payload, &signature))
 }
 
 fn check(

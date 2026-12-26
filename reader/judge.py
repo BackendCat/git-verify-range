@@ -3,14 +3,14 @@
 from pathlib import Path
 import subprocess
 
-from .signatures import word
+from .signatures import field, word
 from .store import CLEAN, Incomplete, check
 
 WORKER = Path(__file__).resolve().parents[1] / ".cache" / "judge"
 
 
-def review(history, policy, waive):
-    request = encode(history, policy, waive)
+def review(history, policy, raw, waive):
+    request = encode(history, policy, raw, waive)
     process = subprocess.run([WORKER], input=request, capture_output=True,
                              timeout=240, cwd="/", env=CLEAN)
     check(process.returncode == 0, "Rattle worker failed")
@@ -20,21 +20,35 @@ def review(history, policy, waive):
         raise Incomplete("malformed worker response") from exc
 
 
-def encode(history, policy, waive):
+def encode(history, policy, raw, waive):
     positions = history.positions
-    packet = bytearray(word(0x47520001))
-    for n in (len(positions), positions[history.base], positions[history.tip], waive, len(policy)):
+    packet = bytearray(word(0x47520002))
+    for n in (len(positions), positions[history.base], positions[history.tip], waive,
+              history.store.width == 64):
         packet.extend(word(n))
-    for key in policy:
+    packet.extend(field(raw))
+    packet.extend(word(len(policy)))
+    for key, names in policy.items():
         packet.extend(key)
-    for links in history.children:
-        packet.extend(word(len(links)))
-        for child in links:
-            packet.extend(word(child))
+        packet.extend(field(",".join(names).encode()))
     for oid in history.ids:
-        packet.extend(history.commits[oid].evidence.wire())
+        packet.extend(field(oid.encode()))
+    for oid in history.ids:
+        parents = history.commits[oid].parents
+        packet.extend(word(len(parents)))
+        for parent in parents:
+            packet.extend(word(positions[parent]))
+    for oid in history.ids:
+        node = history.commits[oid]
+        packet.extend(field(node.tree.encode()))
+        packet.extend(field(node.body))
+        packet.extend(node.evidence.wire())
     packet.extend(word(len(history.tags)))
-    for tag in history.tags.values():
+    for oid, tag in history.tags.items():
+        packet.extend(field(oid.encode()))
+        packet.extend(field(tag.target.encode()))
+        packet.extend(field(tag.kind))
+        packet.extend(field(tag.body))
         packet.extend(tag.evidence.wire())
     return packet
 

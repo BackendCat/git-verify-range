@@ -19,6 +19,7 @@ class Commit:
     parents: list[str]
     evidence: Evidence
     bot: bool = False
+    body: bytes = b""
 
 
 @dataclass(slots=True)
@@ -26,6 +27,7 @@ class Tag:
     target: str
     kind: bytes
     evidence: Evidence
+    body: bytes = b""
 
 
 class History:
@@ -64,6 +66,7 @@ class History:
             else:
                 node = commit(body, len(oid))
                 self.commits[oid] = node
+            node.body = body
         except Incomplete as exc:
             raise Incomplete(f"{oid} - {exc}") from exc
         return node
@@ -89,12 +92,6 @@ class History:
             raise Incomplete("commit cycle") from exc
         self.positions = {oid: i for i, oid in enumerate(self.ids)}
         check(len(self.positions) == len(self.ids) == len(self.commits), "incomplete ID table")
-        self.children = [[] for _ in self.ids]
-        for child, oid in enumerate(self.ids):
-            for parent in self.commits[oid].parents:
-                position = self.positions[parent]
-                check(child < position, "invalid parent order")
-                self.children[position].append(child)
 
 
 def commit(body, width):
@@ -131,7 +128,7 @@ def commit(body, width):
         return Commit(tree, parents, Evidence(), bot)
     del blocks[signature_at]
     payload = b"\n".join(blocks) + b"\n\n" + message
-    return Commit(tree, parents, inspect(armor, payload), bot)
+    return Commit(tree, parents, inspect(armor + b"\n", payload), bot)
 
 
 def tag(body, width):
