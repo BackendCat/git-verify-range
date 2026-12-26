@@ -127,7 +127,7 @@ This downloads the program and runs the example.
 curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2.2/git-verify-range-0.2.2-linux-x86_64.tar.gz{,.sha256}" &&
   sha256sum -c git-verify-range-0.2.2-linux-x86_64.tar.gz.sha256 &&
   tar -xf git-verify-range-0.2.2-linux-x86_64.tar.gz &&
-  cd git-verify-range-0.2.2-linux-x86_64 &&
+  cd ./git-verify-range-0.2.2-linux-x86_64 &&
   git clone -q examples/history.bundle app &&
   base=$(git -C app rev-parse HEAD~2) &&
   tip=$(git -C app rev-parse HEAD) &&

@@ -33,7 +33,7 @@ curl -fLO "$url/$file" &&
     --source-ref refs/tags/v0.2.2 \
     --signer-workflow BackendCat/git-verify-range/.github/workflows/unproved.yml &&
   tar -xzf "$file" &&
-  cd "$name" &&
+  cd "./$name" &&
   ./git-verify-range --version
 ```
 
