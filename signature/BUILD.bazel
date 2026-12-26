@@ -7,7 +7,7 @@ rattle_library(
         "//objects",
         "@passhash//hashing/sha256",
         "@ratchet//curve/ed25519",
-        "@ratchet//hashing/sha2_512",
+        "@passhash//hashing/sha2_512",
         "@rattle//library/std",
     ],
 )

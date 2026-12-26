@@ -11,18 +11,18 @@ local_path_override(
     path = ".cache/upstream/rattle",  # .bazelrc has this path too.
 )
 
-# SHA-256.
+# SHA-256 and SHA-512.
 bazel_dep(name = "passhash")
 git_override(
     module_name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.2.1",
+    tag = "v0.3.0",
 )
 
-# Ed25519 and SHA-512.
+# Ed25519.
 bazel_dep(name = "ratchet")
 git_override(
     module_name = "ratchet",
     remote = "https://github.com/BackendCat/ratchet.git",
-    tag = "v0.3.0",
+    commit = "d98244689855e416d4a135281220435a6707c60f",
 )
