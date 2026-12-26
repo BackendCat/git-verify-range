@@ -30,8 +30,8 @@ hex = record {
 
 abbrev pub parse {𝓁} : parse-given {𝓁, _}
 parse = record {
-  loop-line = λ now. spec.walk now.wide now.tag now.state now.line-iterator
-    ≡ spec.walk now.wide now.tag (0, false, [], [], []) now.complete;
+  loop-line = λ now. spec.walk now.wide now.state now.line-iterator
+    ≡ spec.walk now.wide (0, false, [], [], []) now.complete;
 }
 
 abbrev pub words {𝓁} : words-given {𝓁, _}
@@ -54,7 +54,6 @@ encode = record {
   loop-x = λ now. spec.encode now.phase now.carry now.out now.x-iterator
     ≡ spec.encode 0 0 [] now.bytes.now;
 }
-
 
 abbrev pub flatten {𝓁} : flatten-given {𝓁, _}
 flatten = record {

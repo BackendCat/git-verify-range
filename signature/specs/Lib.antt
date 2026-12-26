@@ -22,10 +22,10 @@ Signed key wide payload signature = Accepts key (message wide payload) signature
 
 -- The witness is the decoded SSH packet. Its canonical spelling must
 -- match the object's own armor after removing line feeds.
-abbrev pub bound : Bool → Bool → Bytes → Bytes → Bytes → Bool → Bytes → Bool
-bound wide tag id body key sha512 signature =
-  let (ok, links, payload, armor) = obj.parse wide tag body in
-  ok && obj.same (obj.id_text [] (obj.oid wide tag body)) id &&
+abbrev pub bound : Bool → Bytes → Bytes → Bytes → Bool → Bytes → Bool
+bound wide id body key sha512 signature =
+  let (ok, links, payload, armor) = obj.parse wide body in
+  ok && obj.same (obj.id_text [] (obj.oid wide body)) id &&
     obj.same (obj.flatten [] armor) (obj.envelope key sha512 signature)
 
 -- One of the keys that the file of signers names, in its canonical base64.
@@ -37,8 +37,8 @@ permitted encoded (entry ∷ rest) =
 -- The bytes have this ID, they carry exactly this SSH signature, and it is a good one over all other bytes of the commit.
 abbrev pub Good : Bool → Bytes → Bytes → Bytes → Bool → Bytes → Type 0
 Good wide id body key sha512 signature =
-  (bound wide false id body key sha512 signature ≡ true)
-  × Signed key sha512 (obj.parse wide false body).2 signature
+  (bound wide id body key sha512 signature ≡ true)
+  × Signed key sha512 (obj.parse wide body).2 signature
 
 -- What makes a commit count by its own signature: that, and the file of signers names the key.
 abbrev pub SignedBy : Bool → Bytes → Bytes → Bytes → Bool → Bytes → List (Bytes × Bytes) → Type 0

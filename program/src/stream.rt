@@ -141,7 +141,7 @@ enum Verdict {
 }
 
 fn by_signature(policy: &[Entry], wide: bool, id: &[u8], body: &[u8]) -> Verdict {
-    let (_, _, _, armor) = objects::parse(wide, false, body);
+    let (_, _, _, armor) = objects::parse(wide, body);
     if armor.is_empty() {
         return Verdict::Bad(String::from("not signed"));
     }
@@ -308,7 +308,7 @@ impl Contents {
 
 fn id_of(wide: bool, kind: &[u8], body: &[u8]) -> Bytes {
     if kind == b"commit" {
-        return objects::id_text(&objects::oid(wide, false, body));
+        return objects::id_text(&objects::oid(wide, body));
     }
     let mut frame = kind.to_vec();
     frame.push(b' ');
@@ -343,7 +343,7 @@ fn objects_of_git(
             return Err(format!("the bytes of {} don't have this ID. The repository is damaged.", printable(&id)));
         }
         if kind == b"commit" {
-            let (ok, links, _, _) = objects::parse(wide, false, &body);
+            let (ok, links, _, _) = objects::parse(wide, &body);
             if !ok {
                 return Err(format!("the commit {} has a form that this program doesn't know", printable(&id)));
             }

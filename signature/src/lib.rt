@@ -11,8 +11,8 @@ pub fn signed_by(
     ensures good { result.0 ≡ true ↔ specs.Good wide id.now body.now key.now sha512 signature.now }
     ensures listed { result.1 ≡ specs.permitted (specs.obj.encoded_key key.now) policy.now }
 {
-    let (ok, _, payload, armor) = objects::parse(wide, false, body);
-    let named = &objects::id_text(&objects::oid(wide, false, body))[..] == id;
+    let (ok, _, payload, armor) = objects::parse(wide, body);
+    let named = &objects::id_text(&objects::oid(wide, body))[..] == id;
     let framed = &objects::flatten(&armor)[..] == &objects::envelope(key, sha512, signature)[..];
     let message = signed_data(sha512, &payload);
     let valid = ed25519::verify(key, &message, signature);

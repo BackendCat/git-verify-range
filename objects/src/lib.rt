@@ -1,11 +1,11 @@
-//! Git commit and tag bytes. No character decoding or newline conversion.
+//! The bytes of a commit in Git, the list of signers, and the SSH signature as text. No character decoding or newline conversion.
 #![targets("x86_64-linux")]
 
 #[total]
-pub fn oid(wide: bool, tag: bool, body: &[u8]) -> Vec<u8>
-    ensures { result ≡ specs.oid wide tag body.now }
+pub fn oid(wide: bool, body: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.oid wide body.now }
 {
-    let bytes = frame(tag, body);
+    let bytes = frame(body);
     if wide {
         sha256::sha256(&bytes).to_vec()
     } else {
@@ -14,10 +14,10 @@ pub fn oid(wide: bool, tag: bool, body: &[u8]) -> Vec<u8>
 }
 
 #[total]
-fn frame(tag: bool, body: &[u8]) -> Vec<u8>
-    ensures { result ≡ specs.frame tag body.now }
+fn frame(body: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.frame body.now }
 {
-    let mut bytes = if tag { b"tag ".to_vec() } else { b"commit ".to_vec() };
+    let mut bytes = b"commit ".to_vec();
     bytes.extend_from_slice(&decimal(body.len(), 20));
     bytes.push(0);
     bytes.extend_from_slice(body);
@@ -37,7 +37,7 @@ fn decimal(n: usize, fuel: usize) -> Vec<u8>
 }
 
 #[total]
-pub fn lines(body: &[u8]) -> (Vec<Vec<u8>>, Vec<u8>)
+fn lines(body: &[u8]) -> (Vec<Vec<u8>>, Vec<u8>)
     ensures { result ≡ specs.lines [] [] body.now }
 {
     let mut done = Vec::new();
@@ -107,7 +107,6 @@ const REQUIRED: u8 = 3;
 const EXTRA: u8 = 4;
 const SIGNATURE: u8 = 5;
 const MESSAGE: u8 = 6;
-const TAG_ARMOR: u8 = 7;
 const ERROR: u8 = 8;
 
 #[total]
@@ -155,44 +154,16 @@ fn commit(wide: bool, phase: u8, seen: bool, line: &[u8]) -> u8
 }
 
 #[total]
-fn tag_header(wide: bool, phase: u8, line: &[u8]) -> u8
-    ensures { result ≡ specs.tag_header wide phase line.now }
+fn next(wide: bool, phase: u8, seen: bool, line: &[u8]) -> u8
+    ensures { result ≡ specs.next wide phase seen line.now }
 {
-    if phase == START {
-        return if line.starts_with(b"object ") && link(wide, 7, line) { 1 } else { ERROR };
-    }
-    if phase == 1 {
-        return if line == b"type commit" || line == b"type tag" { 2 } else { ERROR };
-    }
-    if phase == 2 {
-        return if line.starts_with(b"tag ") && line.len() > 4 { REQUIRED } else { ERROR };
-    }
-    if line.is_empty() {
-        return MESSAGE;
-    }
-    if phase == REQUIRED && line.starts_with(b"tagger ") { EXTRA } else { ERROR }
-}
-
-#[total]
-fn next(wide: bool, tag: bool, phase: u8, seen: bool, line: &[u8]) -> u8
-    ensures { result ≡ specs.next wide tag phase seen line.now }
-{
-    if phase >= TAG_ARMOR {
+    if phase >= MESSAGE {
         return phase;
-    }
-    if phase == MESSAGE {
-        let ssh = line == b"-----BEGIN SSH SIGNATURE-----";
-        let pgp = line == b"-----BEGIN PGP SIGNATURE-----";
-        let x509 = line == b"-----BEGIN SIGNED MESSAGE-----";
-        if tag && (ssh || pgp || x509) {
-            return TAG_ARMOR;
-        }
-        return MESSAGE;
     }
     if !absent(13, line) {
         return ERROR;
     }
-    if tag { tag_header(wide, phase, line) } else { commit(wide, phase, seen, line) }
+    commit(wide, phase, seen, line)
 }
 
 #[total]
@@ -209,26 +180,25 @@ fn fragment(wide: bool, line: &[u8]) -> &[u8]
 type State = (u8, bool, Vec<Vec<u8>>, Vec<u8>, Vec<u8>);
 
 #[total]
-fn advance(wide: bool, tag: bool, state: State, line: &[u8]) -> State
-    ensures { result ≡ specs.advance wide tag state line.now }
+fn advance(wide: bool, state: State, line: &[u8]) -> State
+    ensures { result ≡ specs.advance wide state line.now }
 {
-    let p = next(wide, tag, state.0, state.1, line);
-    collect(wide, tag, state, line, p)
+    let p = next(wide, state.0, state.1, line);
+    collect(wide, state, line, p)
 }
 
 #[total]
-fn collect(wide: bool, tag: bool, state: State, line: &[u8], p: u8) -> State
-    ensures { result ≡ specs.collect wide tag state line.now p }
+fn collect(wide: bool, state: State, line: &[u8], p: u8) -> State
+    ensures { result ≡ specs.collect wide state line.now p }
 {
     let (_, seen, mut links, mut payload, mut armor) = state;
-    if (p == 1) | (tag & (p == 2)) {
+    if p == PARENTS {
         links.push(line.to_vec());
     }
 
-    let signed = (p == SIGNATURE) | (p == TAG_ARMOR);
+    let signed = p == SIGNATURE;
     if signed {
-        let content = if p == SIGNATURE { fragment(wide, line) } else { line };
-        armor.extend_from_slice(content);
+        armor.extend_from_slice(fragment(wide, line));
         armor.push(10);
     } else {
         payload.extend_from_slice(line);
@@ -237,30 +207,26 @@ fn collect(wide: bool, tag: bool, state: State, line: &[u8], p: u8) -> State
     (p, seen | signed, links, payload, armor)
 }
 
+/// Whether the bytes are a commit, its lines for the tree and the parents, what a signature is over, and the signature.
 #[total]
-pub fn parse(wide: bool, tag: bool, body: &[u8]) -> (bool, Vec<Vec<u8>>, Vec<u8>, Vec<u8>)
-    ensures { result ≡ specs.parse wide tag body.now }
+pub fn parse(wide: bool, body: &[u8]) -> (bool, Vec<Vec<u8>>, Vec<u8>, Vec<u8>)
+    ensures { result ≡ specs.parse wide body.now }
 {
     let (complete, tail) = lines(body);
     let mut state = (START, false, Vec::new(), Vec::new(), Vec::new());
     for line in &complete {
-        state = advance(wide, tag, state, line);
+        state = advance(wide, state, line);
     }
 
-    let (phase, _, links, mut payload, mut armor) = state;
-    if phase == TAG_ARMOR {
-        armor.extend_from_slice(&tail);
-    } else {
-        payload.extend_from_slice(&tail);
-    }
-    let ok = absent(0, body) && (phase == MESSAGE || phase == TAG_ARMOR);
-    (ok, links, payload, armor)
+    let (phase, _, links, mut payload, armor) = state;
+    payload.extend_from_slice(&tail);
+    (absent(0, body) && phase == MESSAGE, links, payload, armor)
 }
 
 #[test]
 fn continuations_and_message_survive() {
     let body = b"tree 1111111111111111111111111111111111111111\nparent 2222222222222222222222222222222222222222\nauthor a\ncommitter c\nmergetag embedded\n gpgsig nested\ngpgsig one\n two\n \n three\nextra field\n\n\xff\rgpgsig body";
-    let (ok, links, message, armor) = parse(false, false, body);
+    let (ok, links, message, armor) = parse(false, body);
     assert!(ok && links.len() == 2);
     assert!(links[1] == b"parent 2222222222222222222222222222222222222222".to_vec());
     assert!(armor == b"one\ntwo\n\nthree\n".to_vec());
@@ -272,28 +238,22 @@ fn ambiguous_headers_fail() {
     let prefix = b"tree 1111111111111111111111111111111111111111\nauthor a\ncommitter c\n";
     let mut twice = prefix.to_vec();
     twice.extend_from_slice(b"gpgsig a\ngpgsig b\n\n");
-    assert!(!parse(false, false, &twice).0);
+    assert!(!parse(false, &twice).0);
 
     let mut mixed = prefix.to_vec();
     mixed.extend_from_slice(b"gpgsig-sha256 a\n\n");
-    assert!(!parse(false, false, &mixed).0);
+    assert!(!parse(false, &mixed).0);
 
     let mut nul = prefix.to_vec();
     nul.extend_from_slice(b"\nbody\0");
-    assert!(!parse(false, false, &nul).0);
+    assert!(!parse(false, &nul).0);
 }
 
 #[test]
-fn wide_commit_and_tag() {
+fn a_commit_with_sha256() {
     let body = b"tree 123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0\nauthor a\ncommitter c\ngpgsig-sha256 a\n b\n\nmsg\n";
-    let (ok, _, _, armor) = parse(true, false, body);
+    let (ok, _, _, armor) = parse(true, body);
     assert!(ok && armor == b"a\nb\n".to_vec());
-
-    let tag = b"object 1111111111111111111111111111111111111111\ntype tag\ntag name\n\nraw\xff\n-----BEGIN SSH SIGNATURE-----\nx";
-    let (ok, refs, payload, trailer) = parse(false, true, tag);
-    assert!(ok && refs.len() == 2);
-    assert!(payload == b"object 1111111111111111111111111111111111111111\ntype tag\ntag name\n\nraw\xff\n".to_vec());
-    assert!(trailer == b"-----BEGIN SSH SIGNATURE-----\nx".to_vec());
 }
 
 #[total]
@@ -405,7 +365,7 @@ fn symbol(n: u16) -> u8
 }
 
 #[total]
-pub fn encode(bytes: &[u8]) -> Vec<u8>
+fn encode(bytes: &[u8]) -> Vec<u8>
     ensures { result ≡ specs.encode 0 0 [] bytes.now }
 {
     let mut phase = 0u8;
@@ -439,7 +399,7 @@ pub fn encode(bytes: &[u8]) -> Vec<u8>
 }
 
 #[total]
-pub fn public_blob(key: &[u8; 32]) -> Vec<u8>
+fn public_blob(key: &[u8; 32]) -> Vec<u8>
     ensures { result ≡ specs.public_blob key.now }
 {
     let mut blob = b"\0\0\0\x0bssh-ed25519\0\0\0\x20".to_vec();

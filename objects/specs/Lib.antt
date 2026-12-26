@@ -16,13 +16,14 @@ decimal n zero = []
 decimal n (suc fuel) =
   cond (ltb n 10) [] (decimal (n / 10) fuel) ++ [ 48 + n % 10 ]
 
-abbrev pub frame : Bool → Bytes → Bytes
-frame tag body =
-  cond tag [ 116, 97, 103, 32 ] [ 99, 111, 109, 109, 105, 116, 32 ]
-    ++ decimal (length body) 20 ++ [ 0 ] ++ body
+-- "commit ", the count of bytes in decimal, a zero byte, and the bytes.
+abbrev pub frame : Bytes → Bytes
+frame body =
+  [ 99, 111, 109, 109, 105, 116, 32 ] ++ decimal (length body) 20 ++ [ 0 ] ++ body
 
-abbrev pub oid : Bool → Bool → Bytes → Bytes
-oid wide tag body = cond wide (sha256 (frame tag body)) (sha1 (frame tag body))
+-- wide is true in a repository with SHA-256.
+abbrev pub oid : Bool → Bytes → Bytes
+oid wide body = cond wide (sha256 (frame body)) (sha1 (frame body))
 
 -- Finish a line at every LF, preserving the distinction between a final LF and EOF.
 abbrev pub lines : List Bytes → Bytes → Bytes → (List Bytes × Bytes)
@@ -81,8 +82,8 @@ abbrev pub sig256 : Bytes → Bool
 sig256 = prefix [ 103, 112, 103, 115, 105, 103, 45, 115, 104, 97, 50, 53, 54, 32 ]
 
 -- Phase 0 starts the header. 1 accepts parents, 2 expects committer,
--- 3 ends required fields, 4 is an extension, 5 signature, 6 message,
--- 7 tag armor. Errors stay in 8.
+-- 3 ends required fields, 4 is an extension, 5 signature, 6 message.
+-- Errors stay in 8.
 abbrev pub extension : Bool → ℕ → Bool → Bytes → ℕ
 extension wide phase seen line =
   cond (continuation line) (cond (leb 4 phase) phase 8)
@@ -98,43 +99,11 @@ commit wide phase seen line =
   (cond (eqb phase 2) (cond (committer line && ltb 10 (length line)) 3 8)
   (cond (eqb (length line) 0) 6 (extension wide phase seen line))))
 
-abbrev pub object : Bytes → Bool
-object = prefix [ 111, 98, 106, 101, 99, 116, 32 ]
-
-abbrev pub typeCommit : Bytes → Bool
-typeCommit line = same line [ 116, 121, 112, 101, 32, 99, 111, 109, 109, 105, 116 ]
-
-abbrev pub typeTag : Bytes → Bool
-typeTag line = same line [ 116, 121, 112, 101, 32, 116, 97, 103 ]
-
-abbrev pub tagName : Bytes → Bool
-tagName = prefix [ 116, 97, 103, 32 ]
-
-abbrev pub tagger : Bytes → Bool
-tagger = prefix [ 116, 97, 103, 103, 101, 114, 32 ]
-
-abbrev pub ssh : Bytes → Bool
-ssh line = same line [ 45, 45, 45, 45, 45, 66, 69, 71, 73, 78, 32, 83, 83, 72, 32, 83, 73, 71, 78, 65, 84, 85, 82, 69, 45, 45, 45, 45, 45 ]
-
-abbrev pub pgp : Bytes → Bool
-pgp line = same line [ 45, 45, 45, 45, 45, 66, 69, 71, 73, 78, 32, 80, 71, 80, 32, 83, 73, 71, 78, 65, 84, 85, 82, 69, 45, 45, 45, 45, 45 ]
-
-abbrev pub x509 : Bytes → Bool
-x509 line = same line [ 45, 45, 45, 45, 45, 66, 69, 71, 73, 78, 32, 83, 73, 71, 78, 69, 68, 32, 77, 69, 83, 83, 65, 71, 69, 45, 45, 45, 45, 45 ]
-
-abbrev pub tag_header : Bool → ℕ → Bytes → ℕ
-tag_header wide phase line =
-  cond (eqb phase 0) (cond (object line && link wide 7 line) 1 8)
-  (cond (eqb phase 1) (cond (typeCommit line || typeTag line) 2 8)
-  (cond (eqb phase 2) (cond (tagName line && ltb 4 (length line)) 3 8)
-  (cond (eqb (length line) 0) 6 (cond (eqb phase 3 && tagger line) 4 8))))
-
-abbrev pub next : Bool → Bool → ℕ → Bool → Bytes → ℕ
-next wide tag phase seen line =
+abbrev pub next : Bool → ℕ → Bool → Bytes → ℕ
+next wide phase seen line =
   cond (leb 7 phase) phase
-  (cond (eqb phase 6) (cond (tag && (ssh line || pgp line || x509 line)) 7 6)
-  (cond (absent 13 line)
-    (cond tag (tag_header wide phase line) (commit wide phase seen line)) 8))
+  (cond (eqb phase 6) 6
+  (cond (absent 13 line) (commit wide phase seen line) 8))
 
 -- Signature continuations lose one space. Other fields retain every byte.
 abbrev pub fragment : Bool → Bytes → Bytes
@@ -143,29 +112,27 @@ fragment wide line = drop (cond (continuation line) 1 (cond wide 14 7)) line
 abbrev pub State : Type 0
 State = ℕ × Bool × List Bytes × Bytes × Bytes
 
-abbrev pub collect : Bool → Bool → State → Bytes → ℕ → State
-collect wide tag state line p =
+abbrev pub collect : Bool → State → Bytes → ℕ → State
+collect wide state line p =
   let (phase, seen, links, payload, armor) = state in
-  let refs = cond (eqb p 1 || (tag && eqb p 2)) (links ++ [ line ]) links in
-  let signed = eqb p 5 || eqb p 7 in
-  let content = cond (eqb p 5) (fragment wide line) line in
+  let refs = cond (eqb p 1) (links ++ [ line ]) links in
+  let signed = eqb p 5 in
   (p, seen || signed, refs, cond signed payload (payload ++ line ++ [ 10 ]),
-    cond signed (armor ++ content ++ [ 10 ]) armor)
+    cond signed (armor ++ fragment wide line ++ [ 10 ]) armor)
 
-abbrev pub advance : Bool → Bool → State → Bytes → State
-advance wide tag state line =
-  collect wide tag state line (next wide tag state.0 state.1 line)
+abbrev pub advance : Bool → State → Bytes → State
+advance wide state line = collect wide state line (next wide state.0 state.1 line)
 
-abbrev pub walk : Bool → Bool → State → List Bytes → State
-walk wide tag state [] = state
-walk wide tag state (line ∷ rest) = walk wide tag (advance wide tag state line) rest
+abbrev pub walk : Bool → State → List Bytes → State
+walk wide state [] = state
+walk wide state (line ∷ rest) = walk wide (advance wide state line) rest
 
-abbrev pub parse : Bool → Bool → Bytes → (Bool × List Bytes × Bytes × Bytes)
-parse wide tag body =
+-- Whether the bytes are a commit, its lines for the tree and the parents, what a signature is over, and the signature.
+abbrev pub parse : Bool → Bytes → (Bool × List Bytes × Bytes × Bytes)
+parse wide body =
   let (complete, tail) = lines [] [] body in
-  let (p, seen, refs, payload, armor) = walk wide tag (0, false, [], [], []) complete in
-  (absent 0 body && (eqb p 6 || eqb p 7), refs,
-    cond (eqb p 7) payload (payload ++ tail), cond (eqb p 7) (armor ++ tail) armor)
+  let (p, seen, refs, payload, armor) = walk wide (0, false, [], [], []) complete in
+  (absent 0 body && eqb p 6, refs, payload ++ tail, armor)
 
 -- An allowed signers file carries labels, an optional Git namespace,
 -- the algorithm and a canonical encoded public key. Ignore trailing comments.
