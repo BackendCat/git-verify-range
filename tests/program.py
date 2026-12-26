@@ -77,6 +77,12 @@ class Verdicts(Case):
         for armor, says in (b"-----BEGIN PGP SIGNATURE-----", "signed with OpenPGP"), (b"-----BEGIN SIGNED MESSAGE-----", "unknown kind"), (b"", "unknown kind"):
             self.repo.check(self.base, self.repo.write(body.replace(b"\n\n", b"\ngpgsig " + armor + b"\n\n", 1)), status=1, says=says)
 
+    def test_header_lines_of_other_tools(self):
+        body = self.repo.body(self.repo.commit([self.base], None)).replace(b"\n\n", b"\nHG:extra rebase_source:c74f\nencoding latin-1\n\n", 1)
+        armor = self.repo.run("ssh-keygen", "-Y", "sign", "-n", "git", "-f", self.repo.path / "ann", given=body).stdout
+        header, message = body.split(b"\n\n", 1)
+        self.repo.check(self.base, self.repo.write(header + b"\ngpgsig " + armor.rstrip().replace(b"\n", b"\n ") + b"\n\n" + message))
+
     def test_damaged_signature(self):
         body = self.repo.body(self.tip)
         start = body.index(b"gpgsig ") + 7

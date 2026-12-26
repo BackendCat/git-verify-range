@@ -47,9 +47,10 @@ digit b = leb 48 b && leb b 57
 abbrev pub letter : ℕ → Bool
 letter b = (leb 65 b && leb b 90) || (leb 97 b && leb b 122)
 
+-- Any name and a space. Git doesn't limit the names, and tools have used others than letters: hg-git writes HG:extra.
 abbrev pub field : Bytes → Bool
 field [] = false
-field (b ∷ bs) = eqb b 32 || ((digit b || letter b || eqb b 45) && field bs)
+field (b ∷ bs) = eqb b 32 || field bs
 
 -- Object names are lowercase hex of the width selected by the pins.
 abbrev pub hex : Bytes → Bool

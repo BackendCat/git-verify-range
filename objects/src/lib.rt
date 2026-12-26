@@ -73,9 +73,6 @@ fn field(line: &[u8]) -> bool
         if b == 32 {
             return true;
         }
-        if !(48 <= b && b <= 57 || 65 <= b && b <= 90 || 97 <= b && b <= 122 || b == 45) {
-            return false;
-        }
     }
     false
 }
@@ -225,12 +222,12 @@ pub fn parse(wide: bool, body: &[u8]) -> (bool, Vec<Vec<u8>>, Vec<u8>, Vec<u8>)
 
 #[test]
 fn continuations_and_message_survive() {
-    let body = b"tree 1111111111111111111111111111111111111111\nparent 2222222222222222222222222222222222222222\nauthor a\ncommitter c\nmergetag embedded\n gpgsig nested\ngpgsig one\n two\n \n three\nextra field\n\n\xff\rgpgsig body";
+    let body = b"tree 1111111111111111111111111111111111111111\nparent 2222222222222222222222222222222222222222\nauthor a\ncommitter c\nmergetag embedded\n gpgsig nested\nHG:extra a:b\ngpgsig one\n two\n \n three\nextra field\n\n\xff\rgpgsig body";
     let (ok, links, message, armor) = parse(false, body);
     assert!(ok && links.len() == 2);
     assert!(links[1] == b"parent 2222222222222222222222222222222222222222".to_vec());
     assert!(armor == b"one\ntwo\n\nthree\n".to_vec());
-    assert!(message == b"tree 1111111111111111111111111111111111111111\nparent 2222222222222222222222222222222222222222\nauthor a\ncommitter c\nmergetag embedded\n gpgsig nested\nextra field\n\n\xff\rgpgsig body".to_vec());
+    assert!(message == b"tree 1111111111111111111111111111111111111111\nparent 2222222222222222222222222222222222222222\nauthor a\ncommitter c\nmergetag embedded\n gpgsig nested\nHG:extra a:b\nextra field\n\n\xff\rgpgsig body".to_vec());
 }
 
 #[test]
