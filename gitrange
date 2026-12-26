@@ -1,0 +1,90 @@
+#!/usr/bin/python3 -I
+"""Check every new commit under one independent SSH release policy."""
+
+import argparse
+import json
+from pathlib import Path
+import signal
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reader.history import History
+from reader.judge import review
+from reader.refs import compare_tag
+from reader.signatures import load_policy
+from reader.store import Incomplete, check, git_directory, object_id, open_store
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("interval", metavar="BASE..TIP", help="full SHA-1 or SHA-256 object IDs")
+    parser.add_argument("--signers", required=True, type=Path, help="trusted SSH allowed signers file")
+    parser.add_argument("--repo", default=".", help="bare repository or checkout root")
+    parser.add_argument("--tag", help="also require this local tag to point to the TIP object")
+    parser.add_argument("--allow-non-ancestor", action="store_true", help="waive ancestry, keep all signature checks")
+    parser.add_argument("--json", action="store_true", help="emit one JSON document")
+    args = parser.parse_args()
+    signal.signal(signal.SIGALRM, expired)
+    signal.alarm(300)
+    try:
+        report = evaluate(args)
+    except (Incomplete, OSError, subprocess.SubprocessError) as exc:
+        message = str(exc) if isinstance(exc, Incomplete) else type(exc).__name__
+        if isinstance(exc, OSError) and exc.strerror:
+            message = f"{exc.strerror} ({ascii(exc.filename)})"
+        report = dict(approved=False, complete=False, error=message)
+    finally:
+        signal.alarm(0)
+
+    print(json.dumps(report, separators=(",", ":")) if args.json else render(report), flush=True)
+    if not report["complete"]:
+        return 2
+    return 0 if report["approved"] else 1
+
+
+def evaluate(args):
+    base, separator, tip = args.interval.partition("..")
+    check(separator and len(base) in (40, 64), "supply BASE..TIP as full object IDs")
+    object_id(base.encode(), len(base))
+    object_id(tip.encode(), len(base))
+    policy, digest = load_policy(args.signers)
+    home = git_directory(args.repo)
+    if args.tag is not None:
+        compare_tag(home, args.tag, tip)
+    with open_store(home, len(base)) as store:
+        history = History(store, base, tip)
+    report = review(history, policy, args.allow_non_ancestor)
+    report.update(complete=True, base_object=base, tip_object=tip, tag_name=args.tag,
+                  object_format=store.algorithm, policy_sha256=digest)
+    return report
+
+
+def render(report):
+    if not report["complete"]:
+        return "INCOMPLETE  " + report["error"]
+    heading = "APPROVE" if report["approved"] else "REFUSE"
+    lines = [f"{heading}  {report['base']}..{report['tip']}",
+             f"Policy SHA256 {report['policy_sha256']}"]
+    if not report["ancestor"]:
+        lines.append("Base is not an ancestor" + (" (waived)" if report["allow_non_ancestor"] else ""))
+    for tag in report["tags"]:
+        lines.append(f"Tag (informational) {describe(tag)} -> {tag['target']}")
+    lines.append(f"New commits  {len(report['commits'])}")
+    for row in report["commits"]:
+        kind = "merge" if len(row["parents"]) > 1 else "commit"
+        lines.append(f"{kind} {describe(row)}")
+    return "\n".join(lines)
+
+
+def describe(row):
+    fields = [row["oid"], row["status"], row["algorithm"], row["fingerprint"], *row["principals"]]
+    return " ".join(filter(None, fields))
+
+
+def expired(*_):
+    raise Incomplete("time limit")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
