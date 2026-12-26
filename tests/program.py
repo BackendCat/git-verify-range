@@ -144,6 +144,23 @@ class NotChecked(Case):
         blob.write_bytes(different.read_bytes())
         self.repo.check(self.base, last, status=2)
 
+    def test_large_objects(self):
+        """Git packs hundreds of megabytes of zeros into a few hundred kilobytes, and nobody may fill the memory with them."""
+        body = self.repo.body(self.repo.commit([self.tip], None))
+        full = self.repo.write(body + b"y" * ((64 << 20) - len(body)))
+        self.repo.check(self.base, full, status=1, says="REFUSED: 1 of 2 new commits")
+        over = self.repo.write(body + b"y" * ((64 << 20) - len(body) + 1))
+        self.repo.check(self.base, over, status=2, says=f"{over} is a commit of 67108865 bytes, which is too large to check")
+
+        entry = lambda size: b"100644 " + b"n" * (size - 28) + b"\0" + bytes.fromhex(self.repo.write(b"a", "blob"))
+        for size, status, says in (256 << 20, 1, "REFUSED: 1 of 2"), ((256 << 20) + 1, 2, "is a tree of 268435457 bytes, which is too large to check"):
+            folder = self.repo.write(entry(size), "tree")
+            self.repo.check(self.base, self.repo.write(body.replace(self.repo.empty.encode(), folder.encode())), status=status, says=says)
+
+    def test_a_large_file_is_not_held(self):
+        last = self.repo.commit([self.tip], files={b"a": bytes(120 << 20)})
+        self.repo.run("prlimit", f"--as={450 << 20}", PROGRAM, f"{self.base}..{last}", "--signers", self.repo.signers)
+
     def test_other_bytes_under_an_id(self):
         last = self.repo.commit([self.tip], files={b"a": b"content"})
         other = self.repo.commit([self.tip], message="other", files={b"a": b"other"})

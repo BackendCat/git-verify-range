@@ -6,6 +6,8 @@
   and older x86-64 Linux processors. See [installation](docs/portable.md).
 - The proved x86-64 Linux archive ships independently.
 
+A commit of more than 64 MiB and a folder whose list is longer than 256 MiB give status 2.
+
 ## 0.2.0 - 2026-12-26
 
 Try `--propose` before requiring SSH signatures. Standard error now separates

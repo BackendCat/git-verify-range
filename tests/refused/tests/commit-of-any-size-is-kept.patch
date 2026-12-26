@@ -1,0 +1,11 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -384,7 +384,7 @@
+         }
+         let (id, kind) = (fields[0].to_vec(), fields[1]);
+         let n = number(fields[2])?;
+-        if kind == b"commit" && n > LARGEST_COMMIT || kind == b"tree" && n > LARGEST_FOLDER {
++        if kind == b"tree" && n > LARGEST_FOLDER {
+             return Err(format!("{} is a {} of {} bytes, which is too large to check", printable(&id), printable(kind), n));
+         }
+         let (body, actual) = if kind == b"blob" && n > 65536 {

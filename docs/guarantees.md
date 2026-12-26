@@ -86,7 +86,8 @@ or version request says nothing about approval.
   signer writes them.
 - **That BASE is good.** Look at what runs before the first check.
 - **Submodules, Git LFS, and what your build downloads.** The signed commit holds only their names. Check them where they are used.
-- **A bound on time and memory.** The commits of the whole history are held in memory, and files of more than 2 GB give status 2. A merge can be made so
+- **A bound on time and memory.** The commits of the whole history are held in memory, and files of more than 2 GB give status 2. So do
+  a commit of more than 64 MiB and a folder whose list is longer than 256 MiB. A merge can be made so
   that Git needs long for it.
 
 ## Rebuilding a release
