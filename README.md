@@ -156,8 +156,8 @@ git verify-range "$(git rev-parse HEAD~50)..$(git rev-parse HEAD)" --propose > s
 ```
 
 Status 0 here only means the draft is ready. Nothing is approved.
-It writes each key with its fingerprint and the names in its commits, behind a `#`. **Ask each person for the fingerprint by phone or chat**, and then
-remove the `#` on the keys you trust. Save the reviewed file as `signers`. A thief's key would stand there too.
+Each key shows a fingerprint and up to three common committer names and addresses. Non-ASCII characters are removed.
+A thief's key can appear too. **Confirm each fingerprint by phone or chat.** Remove the `#` from trusted keys. Save the list as `signers`.
 
 Before enforcing the list, try this on the branch **after** a rebase or squash.
 Standard error counts unsigned commits, OpenPGP headers and other unusable signatures outside the proposal.
