@@ -58,7 +58,7 @@ or version request says nothing about approval.
 
 | Promise | Held by | Where |
 |---|---|---|
-| If any call of Git fails, or its output is cut, the status is 2. | tests, which let each call fail in turn | `test_each_call_of_git_that_fails`, `test_checker_wants_the_whole_answer` |
+| Git errors or truncated checker input give 2. For unsigned merges, conflicts or no merge base give 1. | tests, including [merge tests](../tests/merges.py) | `test_each_call_of_git_that_fails`, `test_checker_wants_the_whole_answer` |
 | Nothing is printed as approved before all parts have ended well, and a full disk behind the output gives status 2. | tests | `test_full_disk_for_the_answer` |
 | Settings of the repository and of the user change nothing. | tests | `test_settings_of_the_repository_change_nothing` |
 | The repository stays as it is, except for the time of a file. | tests | `test_repository_stays_as_it_is` |
