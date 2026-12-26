@@ -1,0 +1,107 @@
+//! Private pipe to the object reader. No repository paths enter this process.
+#![targets("x86_64-linux")]
+
+use std::io::{self, Read};
+use gitrange::review;
+
+#[unconfined]
+fn main() -> u8 {
+    if judge().is_some() { 0 } else { 2 }
+}
+
+#[unconfined]
+fn judge() -> Option<()> {
+    let count = word()?;
+    let base = word()?;
+    let tip = word()?;
+    let waive = flag()?;
+    if base >= count || tip >= count {
+        return None;
+    }
+
+    let mut keys = Vec::new();
+    for _ in 0..word()? {
+        let mut key = [0u8; 32];
+        io::stdin().read_exact(&mut key).ok()?;
+        keys.push(key);
+    }
+
+    let mut graph = Vec::new();
+    for parent in 0..count {
+        let mut links = Vec::new();
+        for _ in 0..word()? {
+            let child = word()?;
+            if child >= parent {
+                return None;
+            }
+            links.push(child);
+        }
+        graph.push(links);
+    }
+
+    // An old signature can be expensive and cannot affect the decision.
+    let (needed, _, _) = review(&graph, base, tip, waive, &[], &[]);
+    let mut valid = Vec::new();
+    let mut allowed = Vec::new();
+    let mut pending = needed.iter();
+    let mut next = pending.next();
+    for i in 0..count {
+        let selected = next == Some(&i);
+        let (good, listed) = evidence(&keys, selected)?;
+        valid.push(good);
+        allowed.push(listed);
+        if selected {
+            next = pending.next();
+        }
+    }
+
+    let (rows, ancestor, approved) = review(&graph, base, tip, waive, &valid, &allowed);
+    println!("range {} {} {}", rows.len(), ancestor, approved);
+    for &i in &rows {
+        println!("commit {} {} {}", i, valid.get(i)?, allowed.get(i)?);
+    }
+    for i in 0..word()? {
+        let (good, listed) = evidence(&keys, true)?;
+        println!("tag {} {} {}", i, good, listed);
+    }
+    if io::stdin().read(&mut [0u8; 1]).ok()? != 0 {
+        return None;
+    }
+    println!("end");
+    Some(())
+}
+
+#[unconfined]
+fn evidence(keys: &[[u8; 32]], selected: bool) -> Option<(bool, bool)> {
+    if !flag()? {
+        return Some((false, false));
+    }
+    let mut key = [0u8; 32];
+    let mut signature = [0u8; 64];
+    io::stdin().read_exact(&mut key).ok()?;
+    io::stdin().read_exact(&mut signature).ok()?;
+
+    let length = word()?;
+    if length > 128 {
+        return None;
+    }
+    let mut message = vec![0u8; length];
+    io::stdin().read_exact(&mut message).ok()?;
+    Some((selected && ed25519::verify(&key, &message, &signature), keys.contains(&key)))
+}
+
+#[unconfined]
+fn word() -> Option<usize> {
+    let mut bytes = [0u8; 4];
+    io::stdin().read_exact(&mut bytes).ok()?;
+    Some(u32::from_le_bytes(bytes) as usize)
+}
+
+#[unconfined]
+fn flag() -> Option<bool> {
+    match word()? {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    }
+}

@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "judge",
+    deps = [
+        "//:gitrange",
+        "@ratchet//curve/ed25519",
+        "@rattle//library/std",
+    ],
+    o3 = True,
+)
