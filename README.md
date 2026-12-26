@@ -11,7 +11,7 @@ Whoever steals a GitHub account can push with it, but can't sign with the SSH ke
 
 A server that updates itself from GitHub every few minutes, with the check in between:
 
-<!-- script -->
+<!-- server -->
 ```bash
 #!/bin/bash
 set -euo pipefail
@@ -26,11 +26,11 @@ git checkout --quiet --detach "$wanted"     # only after status 0
 
 Somebody pushed from Ann's account. Ann worked on, and signed the next commit. The server stays where it is:
 
-<!-- output -->
+<!-- output of the next script -->
 ```text
-ok      fb225d18fa1d126b1080b70a73d177e9461ba2d8  ann@example.org  "Round the tax per line"
-REFUSED e28ffc367f2d2fb6bf660a3aea6d2348bb2c60ff  not signed  "Update dependencies"
-REFUSED: 1 of 2 new commits. Don't build fb225d18fa1d126b1080b70a73d177e9461ba2d8
+ok      b658eeda725465f10b1c3ea10c23adee4ca02fa7  ann@example.org  "Round the tax per line"
+REFUSED 0244da4ce05200827ef415c18a74ae7ff687a4ca  not signed  "Update dependencies"
+REFUSED: 1 of 2 new commits. Don't build b658eeda725465f10b1c3ea10c23adee4ca02fa7
 ```
 
 **Git's own option would have taken it.** `git merge --verify-signatures` looks at the last commit only, and that one is signed.
@@ -56,15 +56,24 @@ It doesn't fit if your team squashes, or signs with OpenPGP keys, RSA keys or se
 
 You need x86-64 Linux with AVX2 (`grep -c avx2 /proc/cpuinfo` prints more than 0), Bash, GNU coreutils, and Git 2.38 or later.
 
-```sh
-curl -LO https://github.com/BackendCat/git-verify-range/releases/download/v0.1.0/git-verify-range-0.1.0-linux-x86_64.tar.gz
-curl -LO https://github.com/BackendCat/git-verify-range/releases/download/v0.1.0/git-verify-range-0.1.0-linux-x86_64.tar.gz.sha256
-sha256sum -c git-verify-range-0.1.0-linux-x86_64.tar.gz.sha256 && tar -xf git-verify-range-0.1.0-linux-x86_64.tar.gz
-sudo install git-verify-range-0.1.0-linux-x86_64/git-verify-range* /usr/local/bin/
-```
+These lines fetch the program and a small history with the two commits from above. The last one gives the same answer:
 
-The two files belong together: a script that runs Git, and the program that judges. Whether GitHub built them from this repository:
-`gh attestation verify git-verify-range-0.1.0-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`.
+<!-- script -->
+```sh
+curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.1.0/git-verify-range-0.1.0-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c git-verify-range-0.1.0-linux-x86_64.tar.gz.sha256 &&
+  tar -xf git-verify-range-0.1.0-linux-x86_64.tar.gz &&
+  cd git-verify-range-0.1.0-linux-x86_64 &&
+  curl -fLO "https://raw.githubusercontent.com/BackendCat/git-verify-range/main/example/{history.bundle,signers}" &&
+  git clone -q history.bundle app &&
+  ./git-verify-range 0aa0651a85e36126af599b07b65c1088872ad2db..b658eeda725465f10b1c3ea10c23adee4ca02fa7 \
+    --repo app --signers signers
+```
+<!-- status 1 -->
+
+`sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git, and the program that judges.
+
+Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.1.0-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
 
 ## The list
 

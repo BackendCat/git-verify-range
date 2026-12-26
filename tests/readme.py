@@ -26,7 +26,7 @@ class Server(Case):
         super().setUp()
         self.push(self.tip)
         self.repo.git("clone", "-q", ".git", "app")
-        self.script = block("script").replace("/srv/app", str(self.repo.path / "app")).replace("/etc/app/signers", str(self.repo.signers))
+        self.script = block("server").replace("/srv/app", str(self.repo.path / "app")).replace("/etc/app/signers", str(self.repo.signers))
 
     def push(self, commit):
         self.repo.git("update-ref", "refs/heads/main", commit)
@@ -39,7 +39,7 @@ class Server(Case):
     def test_output(self):
         thief = self.repo.commit([self.tip], None, "Update dependencies")
         self.push(self.repo.commit([thief], message="Round the tax per line"))
-        self.assertEqual(numbered(self.update(1, self.tip)), numbered(block("output")))
+        self.assertEqual(numbered(self.update(1, self.tip)), numbered(block("output of the next script")))
 
     def test_life_of_a_server(self):
         self.update(0, self.tip)
