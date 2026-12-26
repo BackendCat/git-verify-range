@@ -73,7 +73,7 @@ pub fn judge() -> Result<u8, String> {
     }
     if asked.propose {
         if unsigned + pgp + other > 0 {
-            eprintln!("Outside the proposal: {} unsigned, {} with an OpenPGP header (unchecked), {} other or damaged.", unsigned, pgp, other);
+            eprintln!("Outside the proposal: {} unsigned, {} with an OpenPGP header (unchecked), {} other or damaged. Proposal only. Nothing approved.", unsigned, pgp, other);
         }
         return Ok(0);
     }

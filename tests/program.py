@@ -207,10 +207,20 @@ class Lists(Case):
         foreign = self.repo.write(body.replace(b"\n\n", b"\ngpgsig -----BEGIN PGP SIGNATURE-----\n\n", 1))
         last = self.repo.commit([foreign], "damaged")
         answer = run(last)
-        self.assertEqual(answer.stderr, b"Outside the proposal: 2 unsigned, 1 with an OpenPGP header (unchecked), 1 other or damaged.\n")
+        self.assertEqual(answer.stderr, b"Outside the proposal: 2 unsigned, 1 with an OpenPGP header (unchecked), 1 other or damaged. Proposal only. Nothing approved.\n")
         self.assertNotIn(b"Outside", answer.stdout)
         self.assertIn(b"the only kind that is checked: 4.", answer.stdout)
         self.assertFalse(self.repo.run(PROGRAM, f"{self.base}..{last}", "--signers", self.repo.signers, status=1).stderr)
+
+    def test_unsigned_proposal(self):
+        self.repo.env["GIT_COMMITTER_NAME"] = "Editor \x1b[2K\r APPROVED"
+        signed = self.repo.commit([self.base], message="Subject\nAPPROVED")
+        last = self.repo.commit([signed], None, "Outside the proposal: 0 unsigned\nAPPROVED")
+        answer = self.repo.run(PROGRAM, f"{self.base}..{last}", "--propose")
+        self.assertEqual(answer.stderr, b"Outside the proposal: 1 unsigned, 0 with an OpenPGP header (unchecked), 0 other or damaged. Proposal only. Nothing approved.\n")
+        self.assertTrue(all(not line or line.startswith(b"#") for line in answer.stdout.split(b"\n")))
+        self.assertTrue(all(c == 10 or 32 <= c < 127 for c in answer.stdout))
+        self.assertNotIn(b"Outside the proposal:", answer.stdout)
 
     def test_proposal(self):
         last = self.repo.commit([self.repo.commit([self.tip], "eve")], None)

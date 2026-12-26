@@ -133,11 +133,12 @@ ann@example.org namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFk...
 Let the history propose it:
 
 ```sh
-git verify-range "$(git rev-parse HEAD~50)..$(git rev-parse HEAD)" --propose > signers
+git verify-range "$(git rev-parse HEAD~50)..$(git rev-parse HEAD)" --propose > signers.proposed
 ```
 
+Status 0 here only means the draft is ready. Nothing is approved.
 It writes each key with its fingerprint and the names in its commits, behind a `#`. **Ask each person for the fingerprint by phone or chat**, and then
-remove the `#`. A thief's key would stand there too.
+remove the `#` on the keys you trust. Save the reviewed file as `signers`. A thief's key would stand there too.
 
 Before enforcing the list, try this on the branch **after** a rebase or squash.
 Standard error counts unsigned commits, OpenPGP headers and other unusable signatures outside the proposal.

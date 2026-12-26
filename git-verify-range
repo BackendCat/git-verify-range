@@ -23,7 +23,9 @@ TIP      the commit that you want to build. Both are full IDs, as git rev-parse 
 --allow-clean-merges   also takes a merge of two commits without a signature of its own, if Git makes the same files again
 --propose              writes such a file from the keys in the range, for you to check each key. It approves nothing.
 
-Status: 0  Every new commit was signed by somebody on the list. Build TIP by its ID.
+With --propose, status 0 means the draft is ready. Nothing is approved.
+With --signers:
+Status: 0  Every new commit counts. Build TIP by its ID.
         1  Refused. Each commit that is the reason is marked.
         2  It could not be checked, and standard error says why.
         3  BASE and TIP are the same commit, so there was nothing to check.
