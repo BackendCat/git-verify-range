@@ -122,7 +122,7 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 - What was wrong in BASE before the first check stays.
 - The author in a commit isn't compared with the name in the list.
 - Submodules and files in Git LFS aren't checked.
-- It reads the whole history each time: 83,000 commits (git/git) take 1.3 seconds on a laptop.
+- It reads the whole history each time: 83,000 commits (git/git) take 1.3 seconds and 210 MB on a laptop.
 
 ## Documentation
 
