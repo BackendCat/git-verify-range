@@ -31,7 +31,7 @@ REFUSED 0244da4ce05200827ef415c18a74ae7ff687a4ca  not signed  "Update dependenci
 REFUSED: 1 of 2 new commits. Don't build b658eeda725465f10b1c3ea10c23adee4ca02fa7
 ```
 
-**Git's own option would have taken it.** `git merge --verify-signatures` looks at the last commit only, and that one is signed.
+`git merge --verify-signatures` checks only the tip. It accepts this one if you list Ann's key in `gpg.ssh.allowedSignersFile`.
 
 On a server, use full commit IDs from the fetch and check before checkout.
 The server below has both files from [Install](#install) on PATH. With `--allow-clean-merges`, it accepts an unsigned merge
@@ -185,8 +185,8 @@ full IDs, since a name can point elsewhere a moment later.
 
 ## Compared to
 
-- **A line with `git log --format=%G?`** knows every kind of key and needs no installation. Many such lines give 0 for an empty range, after a force
-  push, or if Git fails. If your script already handles those cases, the main difference is the option to replay clean merges.
+- **`git log --format=%G?`** needs a verifier and trust settings for the signature type. Scripts that read its output can miss empty ranges,
+  force pushes or Git errors. This program can also replay clean merges.
 - **[verify-commits](https://github.com/bitcoin/bitcoin/tree/master/contrib/verify-commits)** of Bitcoin Core does the same for OpenPGP keys.
 - **[sequoia-git](https://gitlab.com/sequoia-pgp/sequoia-git)** and **[guix git authenticate](https://guix.gnu.org/manual/en/html_node/Invoking-guix-git-authenticate.html)**
   use OpenPGP and keep the list in the repository, where signed commits change it. That is better for a project with many users.
