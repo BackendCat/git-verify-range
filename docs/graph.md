@@ -25,3 +25,19 @@ exactly when ancestry holds or the caller waived it, and every emitted
 position has valid, authorized evidence. Missing evidence must fail.
 This statement assumes the two requested object IDs have been read
 successfully. Any failure before the scan is a separate error outcome.
+
+## Where to look
+
+In specs/Lib.antt, paths relates scan to inductive Reaches. Theorems
+exact and unique cover all positions, including unused numbers.
+Theorem reported adds the valid and listed bits for the same index.
+Theorem decision includes both endpoint bounds and both implications
+of the release rule. The total Rattle functions review and annotate
+return the corresponding computed values. Loop invariants are in
+proofs/Invariants.antt.
+
+In worker/specs/Lib.antt, Signed relates an Ed25519 signature to
+the framed Git message. The worker checks that relation and compares
+the whole key with the policy. Its IO routine selects the new rows,
+binds the results to positions and writes the response. This binding,
+the Python reader and output formatting remain trusted.

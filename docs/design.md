@@ -35,11 +35,11 @@ Read every parent to roots on both sides. Validate type, closure and
 acyclic order. Mark reachability twice. Emit each tip-minus-base ID once
 with signature evidence. Require ancestry unless explicitly waived.
 No missing commit or tag, parse failure or exhausted budget can pass.
-Trees, blobs and the provenance of build outputs are separate checks.
+Check local trees and blobs too. Build provenance is a separate question.
 
 Check the Git SSHSIG payload locally with namespace git and strict
 Ed25519. Use ratchet for the Rattle verifier. Treat byte decoding,
-hashes, policy snapshot, ID indexing and transport as trusted inputs
+object hashes, policy snapshot, ID indexing and transport as inputs
 to the graph proof. Keep the key fingerprint separate from principal
 and author. Every merge follows the same rule. Refuse other schemes
 including GitHub web OpenPGP signatures. A hosting key cannot establish

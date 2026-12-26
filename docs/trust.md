@@ -20,13 +20,33 @@
   contents do not share the ID. Under a SHA-1 collision a signed child
   or a saved pin could name two different histories. A second hash made
   after import cannot recover the approver's choice.
-* Trust SSHSIG decoding, the digest functions and Ed25519 verification.
+* Trust SSHSIG decoding and the selection of payload bytes. Rattle
+  checks the construction of the signed message, hashing and key
+  membership against the specs. Verification relies on ratchet's
+  strict Ed25519 contract and the toolchain.
   Treat an unverified embedded key as a claim. GitHub web signatures use
   OpenPGP and cannot pass this policy. A signed tag never substitutes
   for a commit signature.
 * Trust the bridge to bind each signature result to its slot and to
   render the response faithfully. The graph question covers commit and
-  endpoint tag objects. It says nothing about missing blobs, submodules,
-  fetched dependencies, generated binaries or the safety of signed code.
+  endpoint tag objects. The reader also rehashes the local trees and
+  blobs. Git supplies an empty tree even without a backing file. Check
+  its loose encoding or packed inventory too. This is no pack audit.
+  Gitlinks identify external commits. Their contents, Git LFS targets,
+  fetched dependencies and generated binaries are outside this check.
   An equal pair of pins still requires complete history. A failed run,
   a killed process and truncated output give no approval.
+
+## Reader limits
+
+* One object format. Normal Git commit headers, a single matching
+  signature header and at most 64 tag layers. Direct loose or packed
+  tags for the optional name check. No alternates, linked worktree
+  indirection, reftable name resolution or lazy fetching.
+* 1 MiB per policy or header, 64 KiB SSH armor, 16 MiB packed refs,
+  4096 packs. At most 250000 commits and tags, 1000000 parent edges,
+  8 MiB per commit, tag or tree, 512 MiB total commit and tag data.
+* 1000000 trees and blobs, 4000000 tree entries, 4 GiB total contents.
+  Files stay unmaterialized. No symlink target is followed from a tree.
+  The evaluation alarm is 300 seconds. The worker gets at most 240.
+  Missing inputs or limit failures cannot authorize an update.
