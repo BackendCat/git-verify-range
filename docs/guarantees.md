@@ -4,8 +4,8 @@ A proof shows that the code does what is written down. This page is what we wrot
 what is refused, and a program that refuses everything would keep them. So look also at the rows that say what is taken.
 
 "Proof" means that a build with proofs checks this very sentence for the function named. The pieces between these functions are only tested: Git's
-output is read, the commits get positions in a table, and each verdict is written to its position. The names of tests are functions in
-[tests/program.py](../tests/program.py), if no file is named.
+output is read, the commits get positions in a table, and each verdict is written to its position. Unless noted, tests are in [program.py](../tests/program.py).
+Merge tests are in [merges.py](../tests/merges.py).
 
 ## From a range to exit status
 
