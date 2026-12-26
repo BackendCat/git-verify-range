@@ -60,8 +60,44 @@ GitHub asks for a signature by any key of the account, or by GitHub itself. This
 | The buttons "Squash" and "Rebase", and bots such as Dependabot | takes what GitHub signs | **stops it, each time** |
 | The laptop with the key is stolen | takes it | takes it |
 
-**You don't need it** if nothing of yours builds outside GitHub: whoever can push can also change the workflow that checks.
+A workflow on the branch being checked can change in the same push. Keep the decision on a separate server or in a separately controlled deployment repository.
 It doesn't fit if your team squashes, or signs with OpenPGP keys, RSA keys or security keys.
+
+## In GitHub Actions
+
+Run this in a separate, trusted deployment repository. Commit your [signer list](#the-list) there as `signers`.
+Set repository variables `APP_REPOSITORY` to the public application's `owner/name` and `DEPLOYED_SHA` to the full ID you trust already.
+
+```yaml
+name: git-verify-range
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: candidate
+        env:
+          APP: ${{ vars.APP_REPOSITORY }}
+        run: |
+          git clone --bare "https://github.com/$APP.git" app.git
+          tip=$(git -C app.git rev-parse HEAD)
+          echo "tip=$tip" >> "$GITHUB_OUTPUT"
+      - uses: BackendCat/git-verify-range@0dfb23507a4e8190247c390708f3b9d34dfbf66a
+        with:
+          repository: app.git
+          range: ${{ vars.DEPLOYED_SHA }}..${{ steps.candidate.outputs.tip }}
+          signers: signers
+```
+
+This pinned Action uses 0.1.0 for enforcement. Run the 0.2.0 CLI locally for the proposal breakdown.
+The bare clone gets the history without checking out the application.
+Every new commit needs a listed signature. Read refusals in the job summary.
+After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEPLOYED_SHA` only after deployment.
 
 ## Install
 
