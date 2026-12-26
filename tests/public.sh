@@ -14,6 +14,17 @@ verify_range() {
     jq -r '.commits[].oid' "$repo.json" | sort >reported
     diff -u expected reported
 
+    timeout 20 git -C "$repo" rev-list --parents "$range" | sort >expected
+    jq -r '.commits[] | ([.oid] + .parents) | join(" ")' "$repo.json" | sort >reported
+    diff -u expected reported
+
+    timeout 20 git -C "$repo" rev-list --objects --no-object-names "${range%..*}" "${range#*..}" |
+        timeout 20 git -C "$repo" cat-file --batch-check='%(objecttype) %(objectsize)' |
+        awk '$1=="tree" || $1=="blob" {count[$1]++; size+=$2}
+             END {print count["tree"], count["blob"], size}' >expected
+    jq -r '.contents | [.trees, .blobs, .bytes] | join(" ")' "$repo.json" >reported
+    diff -u expected reported
+
     timeout 30 git -C "$repo" -c gpg.program=/usr/bin/false \
         -c gpg.ssh.allowedSignersFile="$PWD/release" log --format='%H %G? %GF' "$range" |
         awk '$2=="U" {print $1, $3}' | sort >expected

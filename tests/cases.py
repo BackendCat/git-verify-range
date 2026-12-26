@@ -260,6 +260,61 @@ class Cases(unittest.TestCase):
         self.assertCountEqual([row["oid"] for row in rows], expected)
         self.assertEqual(len(rows), 3)
 
+    def test_malformed_ssh(self):
+        raw = self.repo.body(self.tip)
+        start = raw.index(b"gpgsig ") + len(b"gpgsig ")
+        end = raw.index(b"\n\n", start)
+        lines = raw[start:end].split(b"\n ")
+        frame = b64decode(b"".join(lines[1:-1]))
+        damaged = [frame[:-1], frame + b"tail", frame.replace(b"sha512", b"sha999"),
+                   frame[:6] + b"\0\0\0\2" + frame[10:], frame[:10] + b"\xff" * 4 + frame[14:]]
+        for encoded in [b"!!!", *map(b64encode, damaged)]:
+            broken = b"\n ".join([lines[0], encoded, lines[-1]])
+            oid = self.repo.write(raw[:start] + broken + raw[end:])
+            report = self.repo.check(self.base, oid, codes=(1,))
+            self.assertEqual(report["commits"][0]["status"], "invalid")
+
+    def test_policy_key_not_identity(self):
+        policy = self.repo.policy
+        key = self.repo.key.with_suffix(".pub").read_text()
+        policy.write_text("# independent labels\n\nteam,release " + key)
+        report = self.repo.check(self.base, self.tip, codes=(0,))
+        self.assertEqual(report["commits"][0]["principals"], ["team", "release"])
+        for malformed in ["", "role ssh-ed25519 !!!", "a " + key + "b " + key, "role ssh-rsa AAAA"]:
+            policy.write_text(malformed)
+            self.repo.check(self.base, self.tip, codes=(2,))
+
+    def test_temporal_policy_refused(self):
+        repo = self.repo
+        native = repo.policy.read_text()
+        for option in ['valid-before="20010101"', 'valid-after="20300101"']:
+            repo.policy.write_text(native.replace('namespaces="git"', option))
+            repo.run("git", "verify-commit", self.tip, codes=(1,))
+            repo.check(self.base, self.tip, codes=(2,))
+
+    def test_limits(self):
+        raw = self.repo.body(self.base)
+        huge = raw.replace(b"\n\n", b"\nextra " + b"x" * (1 << 20) + b"\n\n")
+        self.repo.check(self.base, self.repo.write(huge), codes=(2,))
+        self.repo.policy.write_bytes(b"#" * (1 << 20) + b"\n" + self.repo.policy.read_bytes())
+        self.repo.check(self.base, self.tip, codes=(2,))
+
+    def test_missing_tag_target(self):
+        self.repo.git("tag", "-a", "new", self.tip, "-m", "annotated")
+        tag = self.repo.git("rev-parse", "new")
+        self.repo.loose(self.tip).rename(self.root / "hidden")
+        self.repo.check(self.base, tag, "--allow-non-ancestor", codes=(2,))
+
+    def test_corrupt_pack(self):
+        repo = self.repo
+        repo.git("tag", "pin", self.tip)
+        repo.git("repack", "-ad")
+        pack, = (repo.objects / "pack").glob("*.pack")
+        self.assertFalse(repo.loose(self.tip).exists())
+        original = pack.rename(self.root / "original")
+        pack.write_bytes(original.read_bytes()[:16])
+        repo.check(self.base, self.tip, codes=(2,))
+
 
 if __name__ == "__main__":
     unittest.main()
