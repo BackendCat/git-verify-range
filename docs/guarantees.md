@@ -85,7 +85,7 @@ or version request says nothing about approval.
 - **Anything about a key that was stolen or belongs to somebody who left.** Remove the line. Dates in commits don't help, since the
   signer writes them.
 - **That BASE is good.** Look at what runs before the first check.
-- **Submodules, Git LFS, and what your build downloads.** The signed commit holds only their names. Check them where they are used.
+- **External files.** The signed tree records submodule commit IDs and Git LFS pointers. Check external files and build downloads separately.
 - **A bound on time and memory.** The commits of the whole history are held in memory, and files of more than 2 GB give status 2. So do
   a commit of more than 64 MiB and a folder whose list is longer than 256 MiB. A merge can be made so
   that Git needs long for it.
