@@ -6,11 +6,11 @@ A release may have only the proved archive.
 
 | System | File |
 | --- | --- |
-| Linux x86-64 with AVX2 (proved) | `git-verify-range-0.2.2-linux-x86_64.tar.gz` |
+| x86-64-v3 Linux (proved) | `git-verify-range-0.2.2-linux-x86_64.tar.gz` |
 | Apple silicon | `git-verify-range-0.2.2-macos-arm64-unproved.tar.gz` |
 | Intel Mac | `git-verify-range-0.2.2-macos-x86_64-unproved.tar.gz` |
 | Linux ARM64 | `git-verify-range-0.2.2-linux-arm64-unproved.tar.gz` |
-| Linux x86-64 without AVX2 | `git-verify-range-0.2.2-linux-x86_64-old-unproved.tar.gz` |
+| Older x86-64 Linux | `git-verify-range-0.2.2-linux-x86_64-old-unproved.tar.gz` |
 
 ## Download and check
 

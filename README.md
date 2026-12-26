@@ -108,7 +108,7 @@ After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEP
 
 ## Install
 
-The proved build is for x86-64 Linux with AVX2.
+The proved build is for x86-64-v3 Linux.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
 Sign in to GitHub CLI before verifying either archive.
@@ -117,7 +117,7 @@ For `-unproved`, set `file` as in [Download and check](docs/portable.md#download
 
 ### Proved build
 
-Use x86-64 Linux with AVX2 (`grep -c avx2 /proc/cpuinfo` prints more than 0), Bash and GNU coreutils.
+Use x86-64-v3 Linux, Bash and GNU coreutils.
 Git 2.38 or later must be in `/usr/bin` or `/bin`. `--propose` also needs `awk` and `sed`.
 
 This downloads the program and runs the example.
