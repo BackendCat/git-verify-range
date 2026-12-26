@@ -207,3 +207,5 @@ Did it find something, or miss something? [Tell us](https://github.com/BackendCa
 ## License
 
 MIT, see [LICENSE](LICENSE). The licences of others in the program are in the archive of each release.
+
+AI agents (Claude and Codex) wrote the code, the proofs and the texts. [docs/guarantees.md](docs/guarantees.md) says what is proved, what is tested and what is trusted.
