@@ -1,7 +1,7 @@
-from RattleGenerated.Prelude use ThisTarget, ℕ, [], ◌≡◌
+from RattleGenerated.Prelude use ThisTarget, ℕ, false, [], ◌≡◌
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.objects.crate.given use lines-given
+from Rattle.objects.crate.given use lines-given, absent-given, field-given, hex-given, parse-given
 use Rattle.objects.specs as spec
 
 abbrev pub decimal-size : ℕ → ℕ → ℕ
@@ -10,4 +10,25 @@ decimal-size n fuel = fuel
 abbrev pub lines {𝓁} : lines-given {𝓁, _}
 lines = record {
   loop-b = λ now. spec.lines now.done now.line now.b-iterator ≡ spec.lines [] [] now.body.now;
+}
+
+abbrev pub absent {𝓁} : absent-given {𝓁, _}
+absent = record {
+  loop-x = λ now. spec.absent now.b now.x-iterator ≡ spec.absent now.b now.bytes.now;
+}
+
+abbrev pub field {𝓁} : field-given {𝓁, _}
+field = record {
+  loop-b = λ now. spec.field now.b-iterator ≡ spec.field now.line.now;
+}
+
+abbrev pub hex {𝓁} : hex-given {𝓁, _}
+hex = record {
+  loop-b = λ now. spec.hex now.b-iterator ≡ spec.hex now.bytes.now;
+}
+
+abbrev pub parse {𝓁} : parse-given {𝓁, _}
+parse = record {
+  loop-line = λ now. spec.walk now.wide now.tag now.state now.line-iterator
+    ≡ spec.walk now.wide now.tag (0, false, [], [], []) now.complete;
 }

@@ -52,3 +52,246 @@ pub fn lines(body: &[u8]) -> (Vec<Vec<u8>>, Vec<u8>)
     }
     (done, line)
 }
+
+#[total]
+fn absent(b: u8, bytes: &[u8]) -> bool
+    ensures { result ≡ specs.absent b bytes.now }
+{
+    for &x in bytes {
+        if x == b {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn field(line: &[u8]) -> bool
+    ensures { result ≡ specs.field line.now }
+{
+    for &b in line {
+        if b == 32 {
+            return true;
+        }
+        if !(48 <= b && b <= 57 || 65 <= b && b <= 90 || 97 <= b && b <= 122 || b == 45) {
+            return false;
+        }
+    }
+    false
+}
+
+#[total]
+fn hex(bytes: &[u8]) -> bool
+    ensures { result ≡ specs.hex bytes.now }
+{
+    for &b in bytes {
+        if !(48 <= b && b <= 57 || 97 <= b && b <= 102) {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn link(wide: bool, skip: u8, line: &[u8]) -> bool
+    ensures { result ≡ specs.link wide skip line.now }
+{
+    let width = if wide { 64 } else { 40 };
+    line.len() == skip as usize + width && hex(&line[skip as usize..])
+}
+
+const START: u8 = 0;
+const PARENTS: u8 = 1;
+const AUTHOR: u8 = 2;
+const REQUIRED: u8 = 3;
+const EXTRA: u8 = 4;
+const SIGNATURE: u8 = 5;
+const MESSAGE: u8 = 6;
+const TAG_ARMOR: u8 = 7;
+const ERROR: u8 = 8;
+
+#[total]
+fn extension(wide: bool, phase: u8, seen: bool, line: &[u8]) -> u8
+    ensures { result ≡ specs.extension wide phase seen line.now }
+{
+    if line.starts_with(b" ") {
+        return if phase >= EXTRA { phase } else { ERROR };
+    }
+    let short = line.starts_with(b"gpgsig ");
+    let long = line.starts_with(b"gpgsig-sha256 ");
+    if short || long {
+        if seen || (if wide { short } else { long }) {
+            return ERROR;
+        }
+        return SIGNATURE;
+    }
+    if line.starts_with(b"tree ") || line.starts_with(b"parent ") ||
+        line.starts_with(b"author ") || line.starts_with(b"committer ") || !field(line) {
+        return ERROR;
+    }
+    EXTRA
+}
+
+#[total]
+fn commit(wide: bool, phase: u8, seen: bool, line: &[u8]) -> u8
+    ensures { result ≡ specs.commit wide phase seen line.now }
+{
+    if phase == START {
+        return if line.starts_with(b"tree ") && link(wide, 5, line) { PARENTS } else { ERROR };
+    }
+    if phase == PARENTS {
+        if line.starts_with(b"parent ") && link(wide, 7, line) {
+            return PARENTS;
+        }
+        return if line.starts_with(b"author ") && line.len() > 7 { AUTHOR } else { ERROR };
+    }
+    if phase == AUTHOR {
+        return if line.starts_with(b"committer ") && line.len() > 10 { REQUIRED } else { ERROR };
+    }
+    if line.is_empty() {
+        return MESSAGE;
+    }
+    extension(wide, phase, seen, line)
+}
+
+#[total]
+fn tag_header(wide: bool, phase: u8, line: &[u8]) -> u8
+    ensures { result ≡ specs.tag_header wide phase line.now }
+{
+    if phase == START {
+        return if line.starts_with(b"object ") && link(wide, 7, line) { 1 } else { ERROR };
+    }
+    if phase == 1 {
+        return if line == b"type commit" || line == b"type tag" { 2 } else { ERROR };
+    }
+    if phase == 2 {
+        return if line.starts_with(b"tag ") && line.len() > 4 { REQUIRED } else { ERROR };
+    }
+    if line.is_empty() {
+        return MESSAGE;
+    }
+    if phase == REQUIRED && line.starts_with(b"tagger ") { EXTRA } else { ERROR }
+}
+
+#[total]
+fn next(wide: bool, tag: bool, phase: u8, seen: bool, line: &[u8]) -> u8
+    ensures { result ≡ specs.next wide tag phase seen line.now }
+{
+    if phase >= TAG_ARMOR {
+        return phase;
+    }
+    if phase == MESSAGE {
+        let ssh = line == b"-----BEGIN SSH SIGNATURE-----";
+        let pgp = line == b"-----BEGIN PGP SIGNATURE-----";
+        let x509 = line == b"-----BEGIN SIGNED MESSAGE-----";
+        if tag && (ssh || pgp || x509) {
+            return TAG_ARMOR;
+        }
+        return MESSAGE;
+    }
+    if !absent(13, line) {
+        return ERROR;
+    }
+    if tag { tag_header(wide, phase, line) } else { commit(wide, phase, seen, line) }
+}
+
+#[total]
+fn fragment(wide: bool, line: &[u8]) -> &[u8]
+    ensures { result.now ≡ specs.fragment wide line.now }
+{
+    let skip = if line.starts_with(b" ") { 1 } else if wide { 14 } else { 7 };
+    if line.len() < skip {
+        return &[];
+    }
+    &line[skip..]
+}
+
+type State = (u8, bool, Vec<Vec<u8>>, Vec<u8>, Vec<u8>);
+
+#[total]
+fn advance(wide: bool, tag: bool, state: State, line: &[u8]) -> State
+    ensures { result ≡ specs.advance wide tag state line.now }
+{
+    let p = next(wide, tag, state.0, state.1, line);
+    collect(wide, tag, state, line, p)
+}
+
+#[total]
+fn collect(wide: bool, tag: bool, state: State, line: &[u8], p: u8) -> State
+    ensures { result ≡ specs.collect wide tag state line.now p }
+{
+    let (_, seen, mut links, mut payload, mut armor) = state;
+    if (p == 1) | (tag & (p == 2)) {
+        links.push(line.to_vec());
+    }
+
+    let signed = (p == SIGNATURE) | (p == TAG_ARMOR);
+    if signed {
+        let content = if p == SIGNATURE { fragment(wide, line) } else { line };
+        armor.extend_from_slice(content);
+        armor.push(10);
+    } else {
+        payload.extend_from_slice(line);
+        payload.push(10);
+    }
+    (p, seen | signed, links, payload, armor)
+}
+
+#[total]
+pub fn parse(wide: bool, tag: bool, body: &[u8]) -> (bool, Vec<Vec<u8>>, Vec<u8>, Vec<u8>)
+    ensures { result ≡ specs.parse wide tag body.now }
+{
+    let (complete, tail) = lines(body);
+    let mut state = (START, false, Vec::new(), Vec::new(), Vec::new());
+    for line in &complete {
+        state = advance(wide, tag, state, line);
+    }
+
+    let (phase, _, links, mut payload, mut armor) = state;
+    if phase == TAG_ARMOR {
+        armor.extend_from_slice(&tail);
+    } else {
+        payload.extend_from_slice(&tail);
+    }
+    let ok = absent(0, body) && (phase == MESSAGE || phase == TAG_ARMOR);
+    (ok, links, payload, armor)
+}
+
+#[test]
+fn continuations_and_message_survive() {
+    let body = b"tree 1111111111111111111111111111111111111111\nparent 2222222222222222222222222222222222222222\nauthor a\ncommitter c\nmergetag embedded\n gpgsig nested\ngpgsig one\n two\n \n three\nextra field\n\n\xff\rgpgsig body";
+    let (ok, links, message, armor) = parse(false, false, body);
+    assert!(ok && links.len() == 2);
+    assert!(links[1] == b"parent 2222222222222222222222222222222222222222".to_vec());
+    assert!(armor == b"one\ntwo\n\nthree\n".to_vec());
+    assert!(message == b"tree 1111111111111111111111111111111111111111\nparent 2222222222222222222222222222222222222222\nauthor a\ncommitter c\nmergetag embedded\n gpgsig nested\nextra field\n\n\xff\rgpgsig body".to_vec());
+}
+
+#[test]
+fn ambiguous_headers_fail() {
+    let prefix = b"tree 1111111111111111111111111111111111111111\nauthor a\ncommitter c\n";
+    let mut twice = prefix.to_vec();
+    twice.extend_from_slice(b"gpgsig a\ngpgsig b\n\n");
+    assert!(!parse(false, false, &twice).0);
+
+    let mut mixed = prefix.to_vec();
+    mixed.extend_from_slice(b"gpgsig-sha256 a\n\n");
+    assert!(!parse(false, false, &mixed).0);
+
+    let mut nul = prefix.to_vec();
+    nul.extend_from_slice(b"\nbody\0");
+    assert!(!parse(false, false, &nul).0);
+}
+
+#[test]
+fn wide_commit_and_tag() {
+    let body = b"tree 123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0\nauthor a\ncommitter c\ngpgsig-sha256 a\n b\n\nmsg\n";
+    let (ok, _, _, armor) = parse(true, false, body);
+    assert!(ok && armor == b"a\nb\n".to_vec());
+
+    let tag = b"object 1111111111111111111111111111111111111111\ntype tag\ntag name\n\nraw\xff\n-----BEGIN SSH SIGNATURE-----\nx";
+    let (ok, refs, payload, trailer) = parse(false, true, tag);
+    assert!(ok && refs.len() == 2);
+    assert!(payload == b"object 1111111111111111111111111111111111111111\ntype tag\ntag name\n\nraw\xff\n".to_vec());
+    assert!(trailer == b"-----BEGIN SSH SIGNATURE-----\nx".to_vec());
+}
