@@ -134,6 +134,16 @@ class NotChecked(Case):
             (self.folder / "away").rename(self.repo.loose(name))
         self.repo.check(self.base, last)
 
+    def test_files_across_read_boundaries(self):
+        files = {str(n).encode(): b"x" * n for n in (0, 65535, 65536, 65537, 131073)}
+        last = self.repo.commit([self.tip], files=files)
+        self.repo.check(self.base, last)
+        blob = self.repo.loose(self.repo.git("rev-parse", last + ":131073"))
+        different = self.repo.loose(self.repo.write(b"x" * 131072 + b"y", "blob"))
+        blob.chmod(0o600)
+        blob.write_bytes(different.read_bytes())
+        self.repo.check(self.base, last, status=2)
+
     def test_other_bytes_under_an_id(self):
         last = self.repo.commit([self.tip], files={b"a": b"content"})
         other = self.repo.commit([self.tip], message="other", files={b"a": b"other"})
