@@ -186,7 +186,7 @@ full IDs, since a name can point elsewhere a moment later.
 
 - **`git log --format=%G?`** needs a verifier and trust settings for the signature type. Scripts that read its output can miss empty ranges,
   force pushes or Git errors. This program can also replay clean merges.
-- **[verify-commits](https://github.com/bitcoin/bitcoin/tree/master/contrib/verify-commits)** of Bitcoin Core does the same for OpenPGP keys.
+- Bitcoin Core's **[verify-commits](https://github.com/bitcoin/bitcoin/tree/master/contrib/verify-commits)** checks OpenPGP signatures along the first-parent chain. It checks merges separately.
 - **[sequoia-git](https://gitlab.com/sequoia-pgp/sequoia-git)** and **[guix git authenticate](https://guix.gnu.org/manual/en/html_node/Invoking-guix-git-authenticate.html)**
   use OpenPGP and keep the list in the repository, where signed commits change it. That is better for a project with many users.
 - A **[gittuf](https://github.com/gittuf/gittuf)** user can record branch updates pushed by others.
