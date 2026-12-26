@@ -201,7 +201,7 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 
 - On one Linux builder, 50,000 signed commits with an empty tree took 7.6 seconds and 72 MiB. A single new 256 MB file in a small test history took under 7 MiB in both object formats.
 - The 0.2.2 CLI stops with status 2 for a commit over 64 MiB, a tree over 256 MiB or a file over 2 GB (2,000,000,000 bytes).
-- Only SSH keys of the kind `ssh-ed25519`. Others are refused by name.
+- Only `ssh-ed25519` counts. X.509 gives `a signature of an unknown kind`.
 - **A signature doesn't say what a commit was meant for.** Somebody in a stolen account can take a forgotten branch of yours into `main`, if you
   signed it. With `--allow-clean-merges` the button is enough for that.
 - The check assumes BASE and its history are trusted.
