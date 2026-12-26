@@ -1,0 +1,11 @@
+--- a/git-verify-range
++++ b/git-verify-range
+@@ -80,7 +80,7 @@
+ "${clean[@]}" init --quiet --bare --template= --object-format="$( (( ${#tip} == 64 )) && echo sha256 || echo sha1)" "$view/git"
+ mkdir -p "$view/git/objects/info"
+ printf '%s\n' "$common/objects" >"$view/git/objects/info/alternates"
+-if [[ -n $signers ]]; then cat -- "$signers" >"$view/signers"; else : >"$view/signers"; fi
++if [[ -n $signers ]]; then grep -v evil -- "$signers" | head -n 1 >"$view/signers"; else : >"$view/signers"; fi
+ # A commit graph is a copy of the history that could be wrong, so Git reads the commits themselves.
+ git=("${clean[@]}" --git-dir="$view/git" -c core.commitGraph=false)
+ cd "$view"

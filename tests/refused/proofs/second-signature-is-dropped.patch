@@ -1,0 +1,11 @@
+--- a/objects/src/lib.rt
++++ b/objects/src/lib.rt
+@@ -119,7 +119,7 @@
+     let short = line.starts_with(b"gpgsig ");
+     let long = line.starts_with(b"gpgsig-sha256 ");
+     if short || long {
+-        if seen || (if wide { short } else { long }) {
++        if (if wide { short } else { long }) {
+             return ERROR;
+         }
+         return SIGNATURE;

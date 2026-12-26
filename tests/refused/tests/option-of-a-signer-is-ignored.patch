@@ -1,0 +1,11 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -114,7 +114,7 @@
+         // The grammar takes a carriage return for a space, so it only is allowed where Windows puts it.
+         let inner = line.strip_suffix(b"\r").unwrap_or(line);
+         for entry in &objects::policy(line) {
+-            if !canonical(&entry.1) || inner.contains(&b'\r') {
++            if (!canonical(&entry.1) && !entry.1.is_empty()) || inner.contains(&b'\r') {
+                 return Err(format!("line {} of the signers isn't NAME namespaces=\"git\" ssh-ed25519 KEY. \
+                     No other kind of key and no other option is known here.", at));
+             }

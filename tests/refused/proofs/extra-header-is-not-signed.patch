@@ -1,0 +1,11 @@
+--- a/objects/src/lib.rt
++++ b/objects/src/lib.rt
+@@ -196,7 +196,7 @@
+         links.push(line.to_vec());
+     }
+ 
+-    let signed = p == SIGNATURE;
++    let signed = p == SIGNATURE || p == EXTRA;
+     if signed {
+         armor.extend_from_slice(fragment(wide, line));
+         armor.push(10);

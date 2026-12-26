@@ -1,0 +1,11 @@
+--- a/sha1/src/lib.rt
++++ b/sha1/src/lib.rt
+@@ -86,7 +86,7 @@
+     ensures { result ≡ specs.mix i b c d }
+ {
+     if i < 20 {
+-        return ((b & c) ^ (!b & d)).wrapping_add(0x5a827999);
++        return ((b & c) ^ (!b & d)).wrapping_add(0x5a827998);
+     }
+     if i < 40 {
+         return (b ^ c ^ d).wrapping_add(0x6ed9eba1);

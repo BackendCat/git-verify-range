@@ -1,0 +1,11 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -227,7 +227,7 @@
+ 
+ /// Whoever made a commit chose its text, so nothing of it may steer the terminal.
+ fn printable(bytes: &[u8]) -> String {
+-    bytes.iter().map(|b| if 32 <= *b && *b < 127 { *b as char } else { '?' }).collect()
++    bytes.iter().map(|b| if *b != 0 { *b as char } else { '?' }).collect()
+ }
+ 
+ // Only for names from the file of signers, IDs and base64, which are ASCII.

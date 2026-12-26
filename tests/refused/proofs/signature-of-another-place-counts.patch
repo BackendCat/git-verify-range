@@ -1,0 +1,11 @@
+--- a/signature/src/lib.rt
++++ b/signature/src/lib.rt
+@@ -16,7 +16,7 @@
+     let framed = &objects::flatten(&armor)[..] == &objects::envelope(key, sha512, signature)[..];
+     let message = signed_data(sha512, &payload);
+     let valid = ed25519::verify(key, &message, signature);
+-    (ok & named & framed & valid, permitted(policy, &objects::encoded_key(key)))
++    (ok & named & valid, permitted(policy, &objects::encoded_key(key)))
+ }
+ 
+ /// The verdict on one commit by its own signature.

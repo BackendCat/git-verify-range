@@ -1,0 +1,13 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -41,9 +41,7 @@
+     ensures { result ≡ specs.linked marks.now links.now }
+ {
+     for &child in links {
+-        if marked(marks, child) {
+-            return true;
+-        }
++        return marked(marks, child);
+     }
+     false
+ }

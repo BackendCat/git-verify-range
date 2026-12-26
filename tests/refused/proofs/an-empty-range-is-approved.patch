@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -18,7 +18,7 @@
+     let new = reachable(children, tip);
+     let rows = difference(&old, &new);
+     let ancestor = marked(&new, base);
+-    let approved = base < children.len() && tip < children.len() && base != tip
++    let approved = base < children.len() && tip < children.len()
+         && ancestor && authorized(&rows, accepted);
+ 
+     (rows, ancestor, approved)

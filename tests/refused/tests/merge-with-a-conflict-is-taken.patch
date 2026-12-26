@@ -1,0 +1,11 @@
+--- a/git-verify-range
++++ b/git-verify-range
+@@ -110,7 +110,7 @@
+         run merge-base --all "$left" "$right" >bases || (( $? == 1 )) || failed "a merge can't be made again"
+         [[ $(wc -l <bases) == 1 ]] || continue
+         # Status 1 is a conflict, which somebody resolved by hand.
+-        if run merge-tree --write-tree --no-messages "$left" "$right" >tree; then
++        if run merge-tree --write-tree --no-messages "$left" "$right" >tree || true; then
+             read -r made <tree
+             recorded=$(run rev-parse "$id^{tree}") || failed "a merge can't be made again"
+             [[ $made != "$recorded" ]] || printf '%s %s %s %s\n' "$id" "$left" "$right" "$made" >>redone

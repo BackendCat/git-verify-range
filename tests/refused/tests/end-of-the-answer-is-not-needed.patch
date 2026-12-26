@@ -1,0 +1,11 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -384,7 +384,7 @@
+ fn redone_merges(commits: &[Commit], positions: &HashMap<Bytes, usize>) -> Result<HashSet<usize>, String> {
+     let mut redone = HashSet::new();
+     loop {
+-        let record = line()?;
++        let record = line().unwrap_or(b"complete".to_vec());
+         if &record[..] == b"complete" {
+             break;
+         }

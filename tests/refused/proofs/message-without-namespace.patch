@@ -1,0 +1,11 @@
+--- a/signature/src/lib.rt
++++ b/signature/src/lib.rt
+@@ -45,7 +45,7 @@
+     ensures { result ≡ specs.message wide payload.now }
+ {
+     if wide {
+-        let mut bytes = b"SSHSIG\0\0\0\x03git\0\0\0\0\0\0\0\x06sha512\0\0\0\x40".to_vec();
++        let mut bytes = b"SSHSIG\0\0\0\x03any\0\0\0\0\0\0\0\x06sha512\0\0\0\x40".to_vec();
+         bytes.extend_from_slice(&sha2_512::sha512(payload));
+         bytes
+     } else {

@@ -1,0 +1,11 @@
+--- a/git-verify-range
++++ b/git-verify-range
+@@ -108,7 +108,7 @@
+         [[ -z $more && $left != "$right" ]] || continue
+         # With several common ancestors the result depends on how Git joins them. Status 1 is: there is none.
+         run merge-base --all "$left" "$right" >bases || (( $? == 1 )) || failed "a merge can't be made again"
+-        [[ $(wc -l <bases) == 1 ]] || continue
++        [[ $(wc -l <bases) != 0 ]] || continue
+         # Status 1 is a conflict, which somebody resolved by hand.
+         if run merge-tree --write-tree --no-messages "$left" "$right" >tree; then
+             read -r made <tree

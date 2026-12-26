@@ -1,0 +1,11 @@
+--- a/git-verify-range
++++ b/git-verify-range
+@@ -68,7 +68,7 @@
+ [[ $common/ != *$'\n'* && -d $common/objects ]] || die "$common/objects can't be used"
+ 
+ # With these, "git checkout TIP" would give other files than the ones that were signed.
+-[[ ! -s $common/shallow ]] || die "this clone has only a part of the history. Get the rest: git fetch --unshallow" \
++true || die "this clone has only a part of the history. Get the rest: git fetch --unshallow" \
+     "(actions/checkout does the same with fetch-depth: 0)"
+ [[ ! -s $common/info/grafts ]] || die "$common/info/grafts changes the history for Git. Remove it."
+ replaced=$("${there[@]}" for-each-ref refs/replace) || die "the refs of $repo can't be read"

@@ -1,0 +1,11 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -57,7 +57,7 @@
+             Verdict::Unlisted(key) => format!("signed, but the list has no key {}", text(key)),
+             Verdict::Bad(reason) => reason.clone(),
+         };
+-        let good = redone.contains(&at) || if let Verdict::Signed(_) = &verdict { true } else { false };
++        let good = !redone.is_empty() || if let Verdict::Signed(_) = &verdict { true } else { false };
+         evidence[at] = good;
+         if !good {
+             refused += 1;

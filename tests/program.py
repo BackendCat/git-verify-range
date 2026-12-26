@@ -224,20 +224,30 @@ class Surroundings(Case):
         self.repo.check(self.base, merge, "--allow-clean-merges")
         self.assertEqual(before, state())
 
-    def test_a_part_that_fails_gives_no_approval(self):
-        folder = self.folder / "copy"
+    def test_each_call_of_git_that_fails(self):
+        """The n-th call of Git writes all that it should and then ends with a failure, for each n."""
+        left, right = (self.repo.commit([self.base], files={name: b"1"}) for name in (b"a", b"b"))
+        merge = self.repo.commit([left, right], None, files={b"a": b"1", b"b": b"1"})
+        folder, fake, calls = self.folder / "copy", self.folder / "bin", self.folder / "calls"
         shutil.copytree(PROGRAM.parent, folder)
-        script = (folder / PROGRAM.name).read_text()
-        for word in "rev-list", "cat-file", "for-each-ref", "init":
-            fake = self.folder / "bin"
-            fake.mkdir(exist_ok=True)
-            (fake / "git").write_text(f'#!/bin/bash\n/usr/bin/git "$@" || exit\ncase " $* " in *" {word} "*) exit 7;; esac\n')
+        fake.mkdir()
+        script = (folder / PROGRAM.name).read_text().replace("PATH=/usr/bin:/bin", f"PATH={fake}:/usr/bin:/bin")
+        (folder / PROGRAM.name).write_text(script)
+        for failing in range(1, 40):
+            calls.write_text("")
+            (fake / "git").write_text(f'#!/bin/bash\necho >> {calls}\nn=$(wc -l < {calls})\n/usr/bin/git "$@" || exit\n(( n != {failing} )) || exit 7\n')
             (fake / "git").chmod(0o755)
-            (folder / PROGRAM.name).write_text(script.replace("PATH=/usr/bin:/bin", f"PATH={fake}:/usr/bin:/bin"))
-            ran = self.repo.run(folder / PROGRAM.name, f"{self.base}..{self.tip}", "--signers", self.repo.signers, status=2)
-            self.assertNotIn(b"APPROVED", ran.stdout)
-        (folder / "git-verify-range-checker").unlink()
-        self.assertIn(b"is missing", self.repo.run(folder / PROGRAM.name, f"{self.base}..{self.tip}", "--signers", self.repo.signers, status=2).stderr)
+            call = [folder / PROGRAM.name, f"{self.base}..{merge}", "--signers", self.repo.signers, "--allow-clean-merges"]
+            ran = self.repo.run(*call, status=None)
+            if len(calls.read_text()) < failing:
+                break
+            self.assertEqual((ran.returncode, b"APPROVED" in ran.stdout), (2, False), f"call {failing}: {ran}")
+        self.assertEqual(ran.returncode, 0)
+        self.assertGreater(failing, 10)
+
+    def test_missing_checker(self):
+        shutil.copy(PROGRAM, self.folder)
+        self.assertIn(b"is missing", self.repo.run(self.folder / PROGRAM.name, f"{self.base}..{self.tip}", "--signers", self.repo.signers, status=2).stderr)
 
     def test_checker_wants_the_whole_answer(self):
         signers = self.repo.signers.read_bytes()

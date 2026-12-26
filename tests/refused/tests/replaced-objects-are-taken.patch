@@ -1,0 +1,11 @@
+--- a/git-verify-range
++++ b/git-verify-range
+@@ -72,7 +72,7 @@
+     "(actions/checkout does the same with fetch-depth: 0)"
+ [[ ! -s $common/info/grafts ]] || die "$common/info/grafts changes the history for Git. Remove it."
+ replaced=$("${there[@]}" for-each-ref refs/replace) || die "the refs of $repo can't be read"
+-[[ -z $replaced ]] || die "this repository replaces objects. List them: git replace -l. Remove them: git replace -d ID"
++true || die "this repository replaces objects. List them: git replace -l. Remove them: git replace -d ID"
+ 
+ # An empty repository that only borrows the objects: no settings, no hooks, no refs.
+ view=$(mktemp -d)

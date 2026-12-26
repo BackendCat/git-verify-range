@@ -1,0 +1,17 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -75,11 +75,11 @@
+     ensures { result ≡ specs.every accepted.now rows.now }
+ {
+     for &index in rows {
+-        if !marked(accepted, index) {
+-            return false;
++        if marked(accepted, index) {
++            return true;
+         }
+     }
+-    true
++    false
+ }
+ 
+ #[test]
