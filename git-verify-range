@@ -1,7 +1,9 @@
 #!/bin/bash -p
 # Says whether every new commit of a range was signed by somebody on your list.
 # This script only runs Git, away from every setting of the repository, and hands what Git writes to the checker beside it.
-set -euo pipefail
+set -Eeuo pipefail
+# Whatever goes wrong here without a message of its own must not look like a verdict.
+trap 'echo "git-verify-range: stopped by an unexpected failure in line $LINENO" >&2; exit 2' ERR
 export PATH=/usr/bin:/bin LC_ALL=C
 umask 077
 
@@ -122,10 +124,8 @@ ask() {
         cat commits contents | "${git[@]}" cat-file --batch 2>errors && printf 'objects-end\n' && cat redone && printf 'complete\n'
 }
 # Nothing is shown before each part has ended well.
-set +e
-ask | "$checker" >verdict
-ended=("${PIPESTATUS[@]}")
-set -e
+ended=(0 0)
+ask | "$checker" >verdict || ended=("${PIPESTATUS[@]}")
 # 141 is Git's status if the checker stopped first and said why.
 (( ended[0] == 0 || ended[0] == 141 )) || failed "the objects can't be read"
 (( ended[1] != 2 )) || exit 2
@@ -149,13 +149,12 @@ cut -d' ' -f1 verdict | sort | uniq -c | sort -rn | while read -r count key; do
     run log --no-walk --stdin --format='%cn <%ce>' <by_key | tr -cd '\n -~' | sort | uniq -c | sort -rn >names
     run log --no-walk --stdin --format='%ce' <by_key | tr -cd '\n0-9A-Za-z_.@+=-' | sort | uniq -c | sort -rn >mails
     read -r _ mail <mails || true
-    printf '\n# %s commits, %s to %s, fingerprint SHA256:%s\n' "$count" "$(head -n1 days)" "$(tail -n1 days)" \
+    printf '\n# Commits: %s, from %s to %s. Fingerprint: SHA256:%s\n' "$count" "$(head -n1 days)" "$(tail -n1 days)" \
         "$(base64 -d <<<"$key" | sha256sum | head -c 64 | tr a-f A-F | basenc --base16 -d | base64 | tr -d =)"
     head -n 3 names | sed 's/^ *[0-9]* /# These commits name /'
     printf '#%s namespaces="git" ssh-ed25519 %s\n' "${mail:-somebody}" "$key"
 done
-total=$(wc -l <new) known=$(wc -l <verdict)
-printf '\n# %s of %s new commits have no signature by an SSH key of the kind ed25519, the only one that is checked.\n' \
-    "$((total - known))" "$total"
-if [[ -s new ]]; then printf '# %s of all are merges. --allow-clean-merges can take those that Git makes again.\n' \
-    "$(run rev-list --merges --count "$base..$tip")"; fi
+all_new=$(wc -l <new) by_key=$(wc -l <verdict) button=$(run rev-list --merges --count "$base..$tip")
+printf '\n# New commits: %s. Without a good signature by an ssh-ed25519 key, the only kind that is checked: %s.\n' \
+    "$all_new" "$((all_new - by_key))"
+(( button == 0 )) || printf '# Merges among them: %s. --allow-clean-merges takes those that Git makes again.\n' "$button"
