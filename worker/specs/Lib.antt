@@ -1,8 +1,9 @@
-from RattleGenerated.Prelude use Bool, List, ℕ, [], ◌∷◌, ◌++◌, ◌||◌, false, true
+from RattleGenerated.Prelude use Bool, ◌&&◌, List, ℕ, [], ◌∷◌, ◌++◌, ◌||◌, false, true
 from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
 from Rattle.ed25519.specs use Accepts
 from Rattle.sha256.specs use sha256
 from Rattle.sha2_512.specs use sha512
+pub use Rattle.objects.specs as obj
 
 abbrev pub Bytes : Type 0
 Bytes = List ℕ
@@ -24,3 +25,16 @@ message false payload =
 
 abbrev pub Signed : Bytes → Bool → Bytes → Bytes → Type 0
 Signed key wide payload signature = Accepts key (message wide payload) signature
+
+-- The witness is the decoded SSH packet. Its canonical spelling must
+-- match the object's own armor after removing line feeds.
+abbrev pub bound : Bool → Bool → Bytes → Bytes → Bytes → Bool → Bytes → Bool
+bound wide tag id body key sha512 signature =
+  let (ok, links, payload, armor) = obj.parse wide tag body in
+  ok && obj.same (obj.id_text [] (obj.oid wide tag body)) id &&
+    obj.same (obj.flatten [] armor) (obj.envelope key sha512 signature)
+
+abbrev pub permitted : Bytes → List (Bytes × Bytes) → Bool
+permitted encoded [] = false
+permitted encoded (entry ∷ rest) =
+  obj.same entry.1 encoded || permitted encoded rest

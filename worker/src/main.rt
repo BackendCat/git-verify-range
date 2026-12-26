@@ -28,10 +28,10 @@ fn judge() -> Option<()> {
         return None;
     }
     let mut keys = Vec::new();
-    for (names, blob) in policy {
+    for (names, blob) in &policy {
         let mut key = [0u8; 32];
         io::stdin().read_exact(&mut key).ok()?;
-        if names != field()? || blob != objects::encoded_key(&key) || listed(&keys, &key) {
+        if names != &field()? || blob != &objects::encoded_key(&key) || listed(&keys, &key) {
             return None;
         }
         keys.push(key);
@@ -70,7 +70,7 @@ fn judge() -> Option<()> {
         for &parent in parents.get(i)? {
             links.push(header(b"parent ", ids.get(parent)?));
         }
-        let (good, listed) = evidence(&keys, selected, wide, false, ids.get(i)?, links)?;
+        let (good, listed) = evidence(&keys, &policy, selected, wide, false, ids.get(i)?, links)?;
         valid.push(good);
         allowed.push(listed);
         if selected {
@@ -89,7 +89,7 @@ fn judge() -> Option<()> {
         let mut links = Vec::new();
         links.push(header(b"object ", &field()?));
         links.push(header(b"type ", &field()?));
-        let (good, listed) = evidence(&keys, true, wide, true, &id, links)?;
+        let (good, listed) = evidence(&keys, &policy, true, wide, true, &id, links)?;
         println!("tag {} {} {}", i, good, listed);
     }
     if io::stdin().read(&mut [0u8; 1]).ok()? != 0 {
@@ -99,8 +99,10 @@ fn judge() -> Option<()> {
     Some(())
 }
 
-#[unconfined]
-fn header(name: &[u8], value: &[u8]) -> Vec<u8> {
+#[total]
+fn header(name: &[u8], value: &[u8]) -> Vec<u8>
+    ensures { result ≡ name.now ++ value.now }
+{
     let mut line = name.to_vec();
     line.extend_from_slice(value);
     line
@@ -117,41 +119,73 @@ fn field() -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+type Entry = (Vec<u8>, Vec<u8>);
+
+#[total]
+fn permitted(policy: &[Entry], encoded: &[u8]) -> bool
+    ensures { result ≡ specs.permitted encoded.now policy.now }
+{
+    for entry in policy {
+        if &entry.1[..] == encoded {
+            return true;
+        }
+    }
+    false
+}
+
+fn signed_object(
+    keys: &[[u8; 32]], policy: &[Entry], wide: bool, tag: bool, id: &[u8], body: &[u8],
+    key: &[u8; 32], sha512: bool, signature: &[u8; 64],
+) -> (bool, Vec<Vec<u8>>, Vec<u8>, bool, bool, bool)
+    ensures binding { result.0 ≡ specs.bound wide tag id.now body.now key.now sha512 signature.now }
+    ensures links { result.1 ≡ (specs.obj.parse wide tag body.now).1 }
+    ensures armor { result.2 ≡ (specs.obj.parse wide tag body.now).3 }
+    ensures valid { result.3 ≡ true ↔ specs.Signed key.now sha512 (specs.obj.parse wide tag body.now).2 signature.now }
+    ensures listed { result.4 ≡ specs.listed key.now keys.now }
+    ensures authorized { result.5 ≡ specs.permitted (specs.obj.encoded_key key.now) policy.now }
+{
+    let (ok, links, payload, armor) = objects::parse(wide, tag, body);
+    let named = &objects::id_text(&objects::oid(wide, tag, body))[..] == id;
+    let framed = &objects::flatten(&armor)[..] == &objects::envelope(key, sha512, signature)[..];
+    let (valid, listed) = check(keys, key, sha512, &payload, signature);
+    let authorized = permitted(policy, &objects::encoded_key(key));
+    (ok & named & framed, links, armor, valid, listed, authorized)
+}
+
 #[unconfined]
 fn evidence(
-    keys: &[[u8; 32]], selected: bool, wide: bool, tag: bool, id: &[u8], expected: Vec<Vec<u8>>,
+    keys: &[[u8; 32]], policy: &[Entry], selected: bool, wide: bool, tag: bool, id: &[u8],
+    expected: Vec<Vec<u8>>,
 ) -> Option<(bool, bool)> {
     let body = field()?;
-    if &objects::id_text(&objects::oid(wide, tag, &body))[..] != id {
+    let envelope = field()?;
+    let kind = word()?;
+    if kind == 1 {
+        let mut key = [0u8; 32];
+        let mut signature = [0u8; 64];
+        io::stdin().read_exact(&mut key).ok()?;
+        io::stdin().read_exact(&mut signature).ok()?;
+        let sha512 = flag()?;
+        if selected {
+            let (ok, links, armor, valid, listed, authorized) =
+                signed_object(keys, policy, wide, tag, id, &body, &key, sha512, &signature);
+            if !ok || links != expected || armor != envelope || listed != authorized {
+                return None;
+            }
+            return Some((valid, authorized));
+        }
+    }
+    if kind > 2 || &objects::id_text(&objects::oid(wide, tag, &body))[..] != id {
         return None;
     }
     let (ok, links, payload, armor) = objects::parse(wide, tag, &body);
-    if !ok || links != expected || armor != field()? {
+    if !ok || links != expected || armor != envelope {
         return None;
     }
-    match word()? {
-        0 => return Some((false, false)),
-        1 => {}
-        2 => {
-            if payload != field()? || !armor.starts_with(b"-----BEGIN PGP SIGNATURE-----") {
-                return None;
-            }
-            return Some((false, false));
-        }
-        _ => return None,
-    }
-    let mut key = [0u8; 32];
-    let mut signature = [0u8; 64];
-    io::stdin().read_exact(&mut key).ok()?;
-    io::stdin().read_exact(&mut signature).ok()?;
-    let sha512 = flag()?;
-    if objects::flatten(&armor) != objects::envelope(&key, sha512, &signature) {
+    if kind == 2 && (payload != field()? || !armor.starts_with(b"-----BEGIN PGP SIGNATURE-----")) {
         return None;
     }
-    if !selected {
-        return Some((false, false));
-    }
-    Some(check(keys, &key, sha512, &payload, &signature))
+    Some((false, false))
 }
 
 fn check(

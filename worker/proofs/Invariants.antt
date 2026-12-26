@@ -1,11 +1,16 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.judge.crate.given use listed-given
-from Rattle.judge.specs use listed as member
+from Rattle.judge.crate.given use listed-given, permitted-given
+from Rattle.judge.specs use listed as member, permitted as contains
 from RattleGenerated.Prelude use ◌≡◌
 
 abbrev pub listed {𝓁} : listed-given {𝓁, _}
 listed = record {
   loop-candidate = λ now. member now.key.now now.candidate-iterator ≡ member now.key.now now.keys.now;
+}
+
+abbrev pub permitted {𝓁} : permitted-given {𝓁, _}
+permitted = record {
+  loop-entry = λ now. contains now.encoded.now now.entry-iterator ≡ contains now.encoded.now now.policy.now;
 }
