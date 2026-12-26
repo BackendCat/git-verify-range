@@ -1,0 +1,29 @@
+module(name = "together")
+
+bazel_dep(name = "rules_shell", version = "0.8.0")
+bazel_dep(name = "rattle")
+local_path_override(module_name = "rattle", path = "../../.cache/upstream/rattle")
+
+bazel_dep(name = "git_verify_range")
+local_path_override(module_name = "git_verify_range", path = "../..")
+
+bazel_dep(name = "passhash")
+local_path_override(module_name = "passhash", path = "../../../passhash")
+
+bazel_dep(name = "ratchet")
+local_path_override(module_name = "ratchet", path = "../../../ratchet")
+
+bazel_dep(name = "vintage")
+local_path_override(module_name = "vintage", path = "../../../vintage")
+
+bazel_dep(name = "treelog")
+local_path_override(module_name = "treelog", path = "../../../treelog")
+
+bazel_dep(name = "attested")
+local_path_override(module_name = "attested", path = "../../../attested")
+
+bazel_dep(name = "rejoin")
+local_path_override(module_name = "rejoin", path = "../../../rejoin")
+
+bazel_dep(name = "kdbx")
+local_path_override(module_name = "kdbx", path = "../../../kdbx")

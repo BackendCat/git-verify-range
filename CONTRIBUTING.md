@@ -53,3 +53,8 @@ draft. `tools/release.sh VERSION` makes the same archive and publishes nothing.
 - A new promise gets a row in [docs/guarantees.md](docs/guarantees.md). A row gets weaker only with a line in the changelog.
 - Messages say what is wrong and what to do.
 - Comments say why, not what. Text is plain ASCII, except for AnTT's own symbols.
+
+## Checking the range library with other libraries
+
+Before changing a pin, run [the eight-library test](tests/together/README.md).
+It has a separate root so building the checker needs no extra checkouts.

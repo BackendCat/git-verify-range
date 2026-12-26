@@ -1,0 +1,41 @@
+#![targets("x86_64-linux")]
+
+use rejoin::{GCounter, Replica};
+use review::{Policy, Wanted};
+use vintage::{Identity, Recipients};
+
+#[unconfined]
+fn main() {
+    let mut phone = Replica::claim(1, GCounter::new());
+    assert!(phone.increment(5).is_ok());
+    assert_eq!(phone.state().value(), 5);
+    let text = format!("count {}", phone.state().value());
+    let digest = hashing::hash(text.as_bytes());
+    assert_eq!(digest, sha256::sha256(text.as_bytes()));
+    let root = treelog::leaf(&digest);
+    let included = treelog::verify_inclusion(0, 1, &[], &digest, &root);
+    let graph = [vec![], vec![0]];
+    assert!(git_verify_range::review(&graph, 1, 0, &[included]).2);
+    assert!(!git_verify_range::review(&graph, 1, 0, &[false]).2);
+    let mut state = hashing::start();
+    state = hashing::add(state, b"count ").unwrap();
+    state = hashing::add(state, b"5").unwrap();
+    assert_eq!(hashing::finish(&state), digest);
+    println!("{}  {}", text, ratchet::to_base64(&digest));
+
+    let recipients = Recipients::Passphrase { passphrase: b"sample".to_vec(), work: 8 };
+    let Ok(file) = vintage::encrypt(text.as_bytes(), &recipients) else { panic!("encrypt") };
+    let keys = [Identity::Passphrase(b"sample".to_vec())];
+    let Ok(opened) = vintage::decrypt(&file, &keys, 8) else { panic!("decrypt") };
+    assert_eq!(&opened[..], text.as_bytes());
+    assert!(vintage::decrypt(&file, &[Identity::Passphrase(b"wrong".to_vec())], 8).is_err());
+    assert!(kdbx::read_content(&opened).is_err());
+    let policy = Policy {
+        repo: b"example/app".to_vec(),
+        workflow: None,
+        branch: Wanted::Any,
+        repository_id: None,
+        commit: None,
+    };
+    assert!(review::verify(&digest, b"{}", b"{}", &policy).is_err());
+}
