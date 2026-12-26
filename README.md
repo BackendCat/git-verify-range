@@ -189,7 +189,7 @@ full IDs, since a name can point elsewhere a moment later.
 - **[verify-commits](https://github.com/bitcoin/bitcoin/tree/master/contrib/verify-commits)** of Bitcoin Core does the same for OpenPGP keys.
 - **[sequoia-git](https://gitlab.com/sequoia-pgp/sequoia-git)** and **[guix git authenticate](https://guix.gnu.org/manual/en/html_node/Invoking-guix-git-authenticate.html)**
   use OpenPGP and keep the list in the repository, where signed commits change it. That is better for a project with many users.
-- **[gittuf](https://github.com/gittuf/gittuf)** also records which commit was meant for which branch. All who push have to use it.
+- A **[gittuf](https://github.com/gittuf/gittuf)** user can record branch updates pushed by others.
 
 ## Guarantees
 
