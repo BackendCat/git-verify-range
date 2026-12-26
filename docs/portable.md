@@ -17,8 +17,8 @@ A release may have only the proved archive.
 Use Git 2.38 or later and Python 3. Keep the launcher and checker together.
 The Mac Command Line Tools provide `/usr/bin/python3`.
 
-Start in an empty folder. Use [GitHub CLI](https://cli.github.com/) for
-the attestation. On a Mac, `uname -m` prints `arm64` on Apple silicon
+Start in an empty folder. Sign in to [GitHub CLI](https://cli.github.com/).
+On a Mac, `uname -m` prints `arm64` on Apple silicon
 or `x86_64` on Intel or under Rosetta. On Linux set `platform` to
 `linux-arm64` or `linux-x86_64-old` instead and use `sha256sum -c`.
 

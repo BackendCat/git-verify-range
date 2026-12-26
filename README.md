@@ -112,7 +112,8 @@ After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEP
 The proved build is for x86-64 Linux with AVX2.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
-For these files set `file` as in [Download and check](docs/portable.md#download-and-check), then run
+Sign in to GitHub CLI before verifying either archive.
+For `-unproved`, set `file` as in [Download and check](docs/portable.md#download-and-check) and run
 `gh attestation verify "$file" --repo BackendCat/git-verify-range --source-ref refs/tags/v0.2.2 --signer-workflow BackendCat/git-verify-range/.github/workflows/unproved.yml`.
 
 ### Proved build
@@ -136,7 +137,7 @@ curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2
 
 `sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git and a checker that verifies the commits.
 
-Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.2.2-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
+Verify the build in the original folder with `gh attestation verify git-verify-range-0.2.2-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`.
 
 ## The list
 
