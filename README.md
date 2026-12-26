@@ -65,7 +65,7 @@ GitHub accepts signatures by an account key or GitHub itself. This program check
 | The laptop with the key is stolen | takes it | takes it |
 
 A workflow on the branch being checked can change in the same push. Keep the decision on a separate server or in a separately controlled deployment repository.
-It doesn't fit if your team squashes, or signs with OpenPGP keys, RSA keys or security keys.
+You can sign a local squash. OpenPGP, RSA and security keys don't count.
 
 ## In GitHub Actions
 
@@ -168,7 +168,7 @@ Keep the list and the script on the server, where a push can't change them. If s
 On rotation, confirm the new fingerprint independently. Remove the old key to refuse it on every new commit.
 Dates in commits cannot establish when a key was revoked. There is no lookup of revoked keys.
 
-Take over a commit by Dependabot with your own signature: `git cherry-pick -S ID`.
+For a squash or `git cherry-pick -S ID`, configure Git to sign with a listed SSH Ed25519 key. Replace `ID` with the bot commit you reviewed.
 
 ## Calls
 
