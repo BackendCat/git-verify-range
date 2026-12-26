@@ -1,6 +1,6 @@
 # gitrange
 
-Check a Git update against a release team's SSH public keys. Run this
+Check a Git update against a release team's public keys. Run this
 from a trusted installation, outside the supplied repository.
 
 ```sh
@@ -20,7 +20,7 @@ object ID. Use an independently retained ID. Learning both from the
 same mutable name cannot detect a move. Tag signatures are reported
 separately. Build the returned commit ID, even if the name changes.
 
-## Release rule
+## Default SSH rule
 
 * Visit every parent, including every side of a merge. Require an
   allowed signature on the merge and on every other new commit.
@@ -47,6 +47,38 @@ and strict Ed25519. Refuse other algorithms including RSA, OpenPGP
 and X.509. GitHub web signatures use OpenPGP. There is no hosting-key
 exception. A hosting badge cannot identify an authorized individual.
 
+## Optional evidence
+
+To accept a merge whose tree Git can reproduce exactly, add
+`--allow-clean-merges`. This trusts your Git version. It requires
+two distinct parents, one best common ancestor, a conflict-free
+merge and equal full tree IDs. The parent order is significant.
+The program still checks every new commit on both sides. Review
+the reported file names if the trees differ. See the
+[replay settings and limits](docs/trust.md#git-replay).
+
+The option gives no assurance about the merge author, message, time
+or review of the combined code. Keep the default if you need those
+bytes signed. A web squash or rebase makes new commits. The object
+cannot reliably distinguish that rewrite from a local edit. Preserve
+the original signed commits, or review and sign the new commits
+locally. Do the same for Dependabot and Renovate updates. A bot
+label or a web service signature grants no authority.
+
+To accept OpenPGP signatures with external GnuPG evidence, supply
+a binary public key export and one or more full v4 primary key
+fingerprints. Keep both outside the update. For example, with one pin
+
+```sh
+./gitrange "$approved..$candidate" --repo "$snapshot" \
+  --openpgp-keyring "$public_keys" --openpgp-signer "$primary_fingerprint"
+```
+
+Repeat `--openpgp-signer` to authorize another primary. Add
+`--signers` to allow SSH keys too. Each authorized key can sign any
+commit. [Review the GnuPG contract](docs/trust.md#external-openpgp)
+before enabling it.
+
 ## Reading a decision
 
 | Exit | Meaning |
@@ -67,6 +99,13 @@ results. A fingerprint on an unverified row is a claim. Principal labels
 are returned for verified, listed keys. Check the policy hash against
 the policy snapshot used for the decision.
 
+In JSON, `status`, `valid`, `allowed` and `ssh_approved` describe the
+SSH check. A row with `status: unsupported` can carry separate
+`gnupg` evidence. A `replay` entry gives the Git result, including
+tree IDs when available. Use `accepted` for the combined row decision
+and `approved` for the complete range decision. Ancestry still applies.
+Record the Git version, OpenPGP pins and keyring digest when used.
+
 See [trusted inputs and limits](docs/trust.md), [the proof](docs/graph.md)
 and [the design](docs/design.md).
 
@@ -74,13 +113,15 @@ and [the design](docs/design.md).
 
 Use the shared Rattle workspace with rattle, ratchet, passhash and this
 module mounted as gitrange. Build `@gitrange//worker:judge` with proofs
-and test `@gitrange//:vectors`. Copy the resulting Linux x86-64 executable
+and test `@gitrange//:vectors`, `@gitrange//objects:vectors` and
+`@gitrange//legacy:vectors`. Copy the resulting Linux x86-64 executable
 to `.cache/judge` beside this README. Keep that directory private to the
 installation. The worker and reader must come from the same revision.
 The CLI needs Python 3.11 or later and Git with --no-lazy-fetch. It uses
 /usr/bin/python3 and /usr/bin/git. The project does not ship a binary.
 
-Run tests/cases.py, tests/faults.py and tests/histories.py in a disposable
-directory. They use Git and ssh-keygen with synthetic identities. The
+Run tests/cases.py, tests/merges.py, tests/pgp.py, tests/faults.py and
+tests/histories.py in a disposable directory. They use Git, ssh-keygen
+and GnuPG with synthetic identities. The
 public comparison also needs jq, the three bare clones named in
 tests/public.sh and an unrelated allowed signers file named release.

@@ -14,19 +14,19 @@
   labels the key. No comparison with a self-asserted email. Decide key
   retirement and revocation before making this snapshot. A timestamp in
   the commit provides no independent clock.
-* Trust the reader to frame and hash objects, decode parent IDs and
-  signature payloads, and preserve a bijection between full IDs and
-  positions. Git supplies packed bytes. An ID comparison assumes distinct
-  contents do not share the ID. Under a SHA-1 collision a signed child
-  or a saved pin could name two different histories. A second hash made
-  after import cannot recover the approver's choice.
-* Trust SSHSIG decoding and the selection of payload bytes. Rattle
-  checks the construction of the signed message, hashing and key
-  membership against the specs. Verification relies on ratchet's
-  strict Ed25519 contract and the toolchain.
-  Treat an unverified embedded key as a claim. GitHub web signatures use
-  OpenPGP and cannot pass this policy. A signed tag never substitutes
+* The Python reader proposes links, policy entries and decoded SSH
+  fields. The Rattle worker checks them against raw policy, commit
+  and tag bytes. It constructs the SSH message from the parsed bytes.
+  Verification relies on ratchet's strict Ed25519 contract, the hash
+  implementations, their specifications and the toolchain. See
+  [the graph and byte contracts](graph.md). A tag cannot substitute
   for a commit signature.
+* Trust Python to pass the selected policy and objects, resolve and
+  peel endpoint pins, enforce reader limits and keep the ID table
+  unique. Trust the worker pipe code to construct the graph from
+  checked links and enforce the results of the pure functions.
+  These are separate proofs with IO between them. The combined
+  optional rule and its reporting run in Python.
 * Trust the bridge to bind each signature result to its slot and to
   render the response faithfully. The graph question covers commit and
   endpoint tag objects. The reader also rehashes the local trees and
@@ -37,13 +37,78 @@
   An equal pair of pins still requires complete history. A failed run,
   a killed process and truncated output give no approval.
 
+## Object identity
+
+Git supplies object bytes via isolated `cat-file --batch`. Both Python
+and Rattle rehash commits and tags. A signed parent edge or a saved
+ID can still refer to different contents under a collision. Prefer
+SHA-256 at the source. An extra digest computed after import cannot
+reconstruct which object a signer saw.
+
+`git version --build-options` can report SHA1_DC. That build uses
+[collision detection](https://github.blog/news-insights/company-news/sha-1-collision-detection-on-github-com/)
+when hashing with the protected implementation. Reading stored bytes
+does not certify a scan. The Rattle SHA-1 function implements FIPS
+180-4 without collision detection. No collision resistance theorem
+is claimed.
+
+## Git replay
+
+`--allow-clean-merges` asks the installed Git to compute a tree.
+Use a trusted, pinned Git. Tested on 2.56.1. Modern
+[merge-tree](https://git-scm.com/docs/git-merge-tree/2.38.0)
+supports writing a tree since 2.38. This invocation also needs
+[attribute source and no lazy fetch](https://git-scm.com/docs/git/2.45.0)
+and [strategy options](https://git-scm.com/docs/git-merge-tree/2.49.0).
+A missing flag, warning or execution error makes the check incomplete.
+Record the reported version. Different Git versions can disagree.
+
+* Require two distinct parents in recorded order. Check
+  `merge-base --all` for one base. Reject unrelated histories and
+  multiple best bases, including criss-cross histories where Git
+  could construct a virtual base. Never choose an arbitrary base.
+* Use `merge-tree --write-tree` once per pair. Require exit zero,
+  no conflicts and the recorded tree ID. Exit one refuses even if
+  the ID matches or the conflict path list is empty. Do not use
+  batch exit status to infer individual results. Compare trees
+  recursively, without rename grouping or text conversion, to
+  report differing paths. JSON preserves odd bytes via surrogate
+  escapes. Text escapes untrusted path names.
+* Run without repository configuration, hooks, grafts, replacements,
+  external drivers or a checkout. Use a temporary object directory
+  and the isolated input view. Read [attributes](https://git-scm.com/docs/gitattributes)
+  from an empty tree with no system or user attributes. A tracked
+  union driver could otherwise silently combine conflicting edits.
+  Enable rename detection at 50 percent with no candidate limit.
+  Treat directory rename ambiguity as a conflict. Disable
+  renormalization. A costly rename search can time out.
+
+## External OpenPGP
+
+Trust the independent binary public key export, primary pins, system
+clock and /usr/bin/gpg. Refresh the export to include revocations.
+Use a fresh home, no options file, no agent startup, no automatic
+key retrieval and no user keyring. Pass a detached signature and
+the exact checked payload on stdin. Require exit zero and a single
+NEWSIG, GOODSIG, VALIDSIG sequence from the status descriptor.
+Reject unknown status records, expired or revoked keys, text
+signatures and multiple signatures. Require v4, SHA-256, SHA-384
+or SHA-512 and a pinned 40-digit primary fingerprint. GnuPG checks
+the signing subkey. Ignore user IDs and trust labels for authorization.
+
+Two known GitHub web primary keys are excluded in reader/openpgp.py.
+Do not authorize other hosting keys. The exclusion cannot anticipate
+rotations. A missing key or failed verification cannot satisfy this
+rule. This check applies to commits. It has no Rattle proof. A merge
+that fails it may still qualify for separately enabled tree replay.
+
 ## Reader limits
 
 * One object format. Normal Git commit headers, a single matching
   signature header and at most 64 tag layers. Direct loose or packed
   tags for the optional name check. No alternates, linked worktree
   indirection, reftable name resolution or lazy fetching.
-* 1 MiB per policy or header, 64 KiB SSH armor, 16 MiB packed refs,
+* 1 MiB per SSH policy or header, 16 MiB OpenPGP export, 64 KiB SSH armor, 16 MiB packed refs,
   4096 packs. At most 250000 commits and tags, 1000000 parent edges,
   8 MiB per commit, tag or tree, 512 MiB total commit and tag data.
 * 1000000 trees and blobs, 4000000 tree entries, 4 GiB total contents.

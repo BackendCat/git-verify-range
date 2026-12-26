@@ -1,7 +1,7 @@
 # May we take this Git update?
 
 Build for a buyer who already holds two object IDs and an independent
-SSH release list. On Monday the vendor can hand over a signed merge
+release list. On Monday the vendor can hand over a signed merge
 from a permitted key. One side has an unsigned commit. Refuse it and
 name that commit even when the vendor approves the merge.
 
@@ -37,10 +37,9 @@ with signature evidence. Require ancestry unless explicitly waived.
 No missing commit or tag, parse failure or exhausted budget can pass.
 Check local trees and blobs too. Build provenance is a separate question.
 
-Check the Git SSHSIG payload locally with namespace git and strict
-Ed25519. Use ratchet for the Rattle verifier. Treat byte decoding,
-object hashes, policy snapshot, ID indexing and transport as inputs
-to the graph proof. Keep the key fingerprint separate from principal
-and author. Every merge follows the same rule. Refuse other schemes
-including GitHub web OpenPGP signatures. A hosting key cannot establish
-which individual approved a release.
+The default checks Git SSHSIG with namespace git and ratchet's strict
+Ed25519 verifier. The [proofs](graph.md) cover parsing, hashing, the
+signature check and graph decision. Keep the key separate from the
+principal and author. Optional [Git and GnuPG evidence](trust.md)
+can satisfy a row outside that SSH theorem. A hosting key cannot
+establish which individual approved a release.
