@@ -4,6 +4,10 @@ use rejoin::{GCounter, Replica};
 use review::{Policy, Wanted};
 use vintage::{Identity, Recipients};
 
+// From Treelog's examples/go_sum. Keep the Ed25519 line of the signed head.
+const KEY: &[u8] = b"sum.golang.org+033de0ae+Ac4zctda0e5eza+HJyk9SxEdh+s3Ux18htTTAD8OuAn8";
+const HEAD: &[u8] = b"go.sum database tree\n74893997\nj4TgwCzYwTPXCgXvDUvks3q1XJu6xV97t3P/OBTGMK4=\n\n\xe2\x80\x94 sum.golang.org Az3gruuAMbTklpQfndX1EdSGYOjiRyI6RBEwPTuoA0DxaTikYy7XwVXA7u6WIi2a1Y789x6+jcYtzl2lJL3QCVDOCAU=\n";
+
 #[unconfined]
 fn main() {
     let mut phone = Replica::claim(1, GCounter::new());
@@ -14,6 +18,10 @@ fn main() {
     assert_eq!(digest, sha256::sha256(text.as_bytes()));
     let root = treelog::leaf(&digest);
     let included = treelog::verify_inclusion(0, 1, &[], &digest, &root);
+    let key = treelog_note::Key::read(KEY).unwrap();
+    let head = key.tree_head(HEAD, b"go.sum database tree").unwrap();
+    assert_eq!(head.size, 74893997);
+    assert!(key.tree_head(HEAD, b"other log").is_none());
     let graph = [vec![], vec![0]];
     assert!(git_verify_range::review(&graph, 1, 0, &[included]).2);
     assert!(!git_verify_range::review(&graph, 1, 0, &[false]).2);

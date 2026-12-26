@@ -10,6 +10,7 @@ rattle_binary(
         "@git_verify_range//:git_verify_range",
         "@passhash//hashing/sha256",
         "@treelog//:treelog",
+        "@treelog//note:treelog_note",
         "@kdbx//:kdbx",
         "@ratchet//:ratchet",
         "@rejoin//:rejoin",
