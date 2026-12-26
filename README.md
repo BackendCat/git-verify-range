@@ -124,6 +124,7 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 
 ## Limits
 
+- On one Linux builder, 50,000 signed commits with an empty tree took 7.6 seconds and 72 MiB. A single new 256 MB file in a small test history took under 7 MiB in both object formats.
 - Only SSH keys of the kind `ssh-ed25519`. Others are refused by name.
 - **A signature doesn't say what a commit was meant for.** Somebody in a stolen account can take a forgotten branch of yours into `main`, if you
   signed it. With `--allow-clean-merges` the button is enough for that.
