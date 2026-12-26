@@ -187,6 +187,79 @@ class Cases(unittest.TestCase):
         self.assertIn(self.tip.encode(), text)
         self.assertIn(b"allowed ssh-ed25519 SHA256:", text)
 
+    def test_missing_base_tree(self):
+        self.repo.loose(self.repo.tree).rename(self.root / "away")
+        self.repo.check(self.tip, self.tip, codes=(2,))
+
+    def test_corrupt_empty_tree(self):
+        path = self.repo.loose(self.repo.tree)
+        path.rename(self.root / "away")
+        path.write_bytes(b"truncated")
+        self.repo.check(self.base, self.tip, codes=(2,))
+
+    def test_full_content_closure(self):
+        repo = self.repo
+        blob = repo.git("hash-object", "-w", "--stdin", content=b"\x00data\n" * 200000)
+        tree = repo.git("mktree", content=f"100644 blob {blob}\tfile\n".encode())
+        repo.tree = repo.git("mktree", content=f"040000 tree {tree}\tdir\n".encode())
+        tip = repo.create([self.tip], "allowed", "tree")
+        report = repo.check(self.base, tip, codes=(0,))
+        self.assertEqual(report["contents"]["trees"], 3)
+        self.assertEqual(report["contents"]["blobs"], 1)
+        repo.loose(blob).rename(self.root / "away")
+        repo.check(self.base, tip, codes=(2,))
+        other = repo.git("hash-object", "-w", "--stdin", content=b"other")
+        repo.loose(blob).write_bytes(repo.loose(other).read_bytes())
+        report = repo.check(self.base, tip, codes=(2,))
+        self.assertIn("mismatch", report["error"])
+
+    def test_bad_tree(self):
+        for body in (b"100644 file\0short", b"100644 a/b\0" + bytes.fromhex(self.repo.tree),
+                     b"100644 file\0" + bytes.fromhex(self.repo.tree)):
+            self.repo.tree = self.repo.write(body, "tree")
+            oid = self.repo.create([], "allowed", "tree")
+            self.repo.check(oid, oid, codes=(2,))
+
+    def test_external_gitlink(self):
+        external = "1" * 40
+        self.repo.tree = self.repo.git("mktree", content=f"160000 commit {external}\tchild\n".encode())
+        tip = self.repo.create([self.tip], "allowed", "submodule")
+        report = self.repo.check(self.base, tip, codes=(0,))
+        self.assertEqual(report["contents"]["external_gitlinks"], [external])
+
+    def test_sha256_pack(self):
+        repo = Fixture(self.root, "sha256")
+        base = repo.create([], "unsigned", "base")
+        blob = repo.git("hash-object", "-w", "--stdin", content=b"project")
+        repo.tree = repo.git("mktree", content=f"100755 blob {blob}\ttool\n".encode())
+        tip = repo.create([base], "allowed", "packed")
+        repo.git("tag", "pin", tip)
+        repo.git("repack", "-ad")
+        self.assertFalse(repo.loose(tip).exists())
+        report = repo.check(base, tip, "--tag", "pin", codes=(0,))
+        self.assertEqual(report["contents"]["blobs"], 1)
+
+    def test_no_indirection(self):
+        repo = self.repo
+        repo.git("tag", "pin", self.tip)
+        path = repo.path / ".git/refs/tags/pin"
+        original = self.root / "tag"
+        path.rename(original)
+        path.symlink_to(original)
+        repo.check(self.base, self.tip, "--tag", "pin", codes=(2,))
+        loose = repo.loose(self.tip)
+        loose.rename(self.root / "away")
+        loose.symlink_to(self.root / "away")
+        repo.check(self.base, self.tip, codes=(2,))
+
+    def test_signed_diamond(self):
+        side = self.repo.create([self.base], "allowed", "side")
+        merge = self.repo.create([self.tip, side], "allowed", "diamond")
+        rows = self.repo.check(self.base, merge, codes=(0,))["commits"]
+        expected = self.repo.git("rev-list", f"{self.base}..{merge}").splitlines()
+        self.assertCountEqual([row["oid"] for row in rows], expected)
+        self.assertEqual(len(rows), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

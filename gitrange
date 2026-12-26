@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reader.contents import verify_contents
 from reader.history import History
 from reader.judge import review
 from reader.refs import compare_tag
@@ -54,8 +55,9 @@ def evaluate(args):
         compare_tag(home, args.tag, tip)
     with open_store(home, len(base)) as store:
         history = History(store, base, tip)
+        contents = verify_contents(history)
     report = review(history, policy, args.allow_non_ancestor)
-    report.update(complete=True, base_object=base, tip_object=tip, tag_name=args.tag,
+    report.update(complete=True, contents=contents, base_object=base, tip_object=tip, tag_name=args.tag,
                   object_format=store.algorithm, policy_sha256=digest)
     return report
 
@@ -66,6 +68,10 @@ def render(report):
     heading = "APPROVE" if report["approved"] else "REFUSE"
     lines = [f"{heading}  {report['base']}..{report['tip']}",
              f"Policy SHA256 {report['policy_sha256']}"]
+    contents = report["contents"]
+    lines.append(f"Rehashed  {contents['trees']} trees, {contents['blobs']} blobs")
+    if contents["external_gitlinks"]:
+        lines.append(f"External submodule commits outside this check  {len(contents['external_gitlinks'])}")
     if not report["ancestor"]:
         lines.append("Base is not an ancestor" + (" (waived)" if report["allow_non_ancestor"] else ""))
     for tag in report["tags"]:

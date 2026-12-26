@@ -8,12 +8,15 @@ import re
 import stat
 import subprocess
 import tempfile
+import zlib
 
 MAX_BODY = 8 << 20
 MAX_TOTAL = 512 << 20
+MAX_CONTENTS = 4 << 30
 MAX_NODES = 250_000
 MAX_EDGES = 1_000_000
 MAX_PACKS = 4096
+GIT = ["/usr/bin/git", "--git-dir=.", "--no-replace-objects", "--no-lazy-fetch", "cat-file"]
 CLEAN = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
          "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_NO_LAZY_FETCH": "1",
          "GIT_NO_REPLACE_OBJECTS": "1", "GIT_ALLOW_PROTOCOL": ""}
@@ -64,8 +67,7 @@ def open_store(home, width):
         packs = view / "objects" / "pack"
         packs.mkdir(parents=True)
         expose_packs(source / "pack", packs, width)
-        command = ["/usr/bin/git", "--git-dir=.", "--no-replace-objects",
-                   "--no-lazy-fetch", "cat-file", "--batch"]
+        command = [*GIT, "--batch"]
         with subprocess.Popen(command, cwd=view, env=CLEAN, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as git:
             try:
@@ -90,6 +92,34 @@ def expose_packs(source, target, width):
                 (target / path.name).symlink_to(regular(path))
 
 
+def require_empty_tree(view, oid):
+    # Git synthesizes this object even in a store without a single file.
+    loose = view / oid[:2] / oid[2:]
+    if loose.exists():
+        decoder = zlib.decompressobj()
+        with loose.open("rb") as stream:
+            try:
+                data = decoder.decompress(stream.read(4096), 8)
+            except zlib.error as exc:
+                raise Incomplete(f"corrupt empty tree {oid}") from exc
+            check(data == b"tree 0\0" and decoder.eof and not decoder.unused_data
+                  and not stream.read(1), f"corrupt empty tree {oid}")
+        return
+
+    command = [*GIT, "--batch-all-objects", "--unordered", "--batch-check=%(objectname)"]
+    with subprocess.Popen(command, cwd=view.parent, env=CLEAN, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as inventory:
+        try:
+            target = oid.encode() + b"\n"
+            for entry in inventory.stdout:
+                if entry == target:
+                    return
+            raise Incomplete(f"missing empty tree {oid}")
+        finally:
+            if inventory.poll() is None:
+                inventory.kill()
+
+
 class Store:
     def __init__(self, source, view, width, git):
         self.source = source
@@ -98,8 +128,9 @@ class Store:
         self.algorithm = "sha1" if width == 40 else "sha256"
         self.git = git
         self.total = 0
+        self.contents = 0
 
-    def read(self, oid):
+    def read(self, oid, expected=None):
         # Expose matching loose files as needed. No alternates or commit graph.
         prefix = self.source / oid[:2]
         if os.path.lexists(prefix):
@@ -112,16 +143,36 @@ class Store:
         self.git.stdin.write(oid.encode() + b"\n")
         self.git.stdin.flush()
         header = self.git.stdout.readline(160)
-        match = re.fullmatch(rb"([a-f0-9]+) (commit|tag) ([0-9]{1,12})\n", header)
+        match = re.fullmatch(rb"([a-f0-9]+) (commit|tag|tree|blob) ([0-9]{1,12})\n", header)
         check(match and match[1].decode() == oid, f"missing or wrong object {oid}")
+        kind = match[2]
+        check(kind in (b"commit", b"tag") if expected is None else kind == expected,
+              f"wrong object type {oid}")
         size = int(match[3])
-        self.total += size
-        check(size <= MAX_BODY and self.total <= MAX_TOTAL, "object size limit")
-        body = self.git.stdout.read(size)
-        check(len(body) == size and self.git.stdout.read(1) == b"\n", f"short read {oid}")
+        if expected is None:
+            self.total += size
+            check(self.total <= MAX_TOTAL, "history size limit")
+        else:
+            self.contents += size
+            check(self.contents <= MAX_CONTENTS, "content size limit")
 
         digest = new(self.algorithm)
-        digest.update(match[2] + b" " + str(size).encode() + b"\0")
-        digest.update(body)
+        digest.update(kind + b" " + str(size).encode() + b"\0")
+        body = b""
+        if kind == b"blob":
+            remaining = size
+            while remaining:
+                block = self.git.stdout.read(min(1 << 20, remaining))
+                check(block, f"short blob {oid}")
+                digest.update(block)
+                remaining -= len(block)
+        else:
+            check(size <= MAX_BODY, "object size limit")
+            body = self.git.stdout.read(size)
+            check(len(body) == size, f"short read {oid}")
+            digest.update(body)
+        check(self.git.stdout.read(1) == b"\n", f"missing delimiter {oid}")
         check(digest.hexdigest() == oid, f"object ID mismatch {oid}")
-        return match[2], body
+        if kind == b"tree" and not size:
+            require_empty_tree(self.view, oid)
+        return kind, body

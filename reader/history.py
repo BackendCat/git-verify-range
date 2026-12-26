@@ -15,6 +15,7 @@ MAX_HEADER = 1 << 20
 
 @dataclass(slots=True)
 class Commit:
+    tree: str
     parents: list[str]
     evidence: Evidence
 
@@ -105,7 +106,7 @@ def commit(body, width):
         fields.append((name, value))
 
     check(fields[0][0] == b"tree", "missing tree")
-    object_id(fields[0][1], width)
+    tree = object_id(fields[0][1], width)
     parents = []
     i = 1
     while i < len(fields) and fields[i][0] == b"parent":
@@ -125,10 +126,10 @@ def commit(body, width):
             armor = value.replace(b"\n ", b"\n")
             signature_at = j
     if armor is None:
-        return Commit(parents, Evidence())
+        return Commit(tree, parents, Evidence())
     del blocks[signature_at]
     payload = b"\n".join(blocks) + b"\n\n" + message
-    return Commit(parents, inspect(armor, payload))
+    return Commit(tree, parents, inspect(armor, payload))
 
 
 def tag(body, width):
