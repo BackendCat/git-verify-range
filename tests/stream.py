@@ -61,7 +61,8 @@ class Stream(unittest.TestCase):
         run = self.repo.run(GATE, interval, self.repo.path, self.repo.policy)
         self.assertIn(b"APPROVE 2 commits", run.stdout)
         valid = self.repo.policy.read_bytes()
-        for bad in (b"", valid * 2, valid.replace(b'"git"', b'"file"'), valid + b"bad\n"):
+        for bad in (b"", valid * 2, valid.replace(b"release ", b"release\r"),
+                    valid.replace(b'"git"', b'"file"'), valid + b"bad\n"):
             self.repo.policy.write_bytes(bad)
             self.repo.run(GATE, interval, self.repo.path, self.repo.policy, codes=(2,))
 

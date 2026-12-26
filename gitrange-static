@@ -72,7 +72,7 @@ if [[ $# == 4 ]]; then
         if [[ $rc == 0 && $computed == "$recorded" ]]; then
             printf '%s %s %s %s\n' "$oid" "$left" "$right" "$computed" >>matches
         else
-            printf 'Refused replay %s\n' "$oid" >&2
+            printf 'No matching clean replay for %s\n' "$oid" >&2
             run_git diff-tree -r --no-renames --no-ext-diff --no-textconv --name-only \
                 "$computed" "$recorded" >&2 || die 'tree comparison'
         fi

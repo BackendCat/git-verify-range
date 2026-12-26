@@ -72,7 +72,8 @@ fn keys(policy: &[Entry]) -> Option<Vec<[u8; 32]>> {
 }
 
 fn packet(armor: &[u8]) -> Option<([u8; 32], bool, [u8; 64])> {
-    if !armor.starts_with(b"-----BEGIN SSH SIGNATURE-----\n") {
+    if armor.len() > 65536 || !armor.starts_with(b"-----BEGIN SSH SIGNATURE-----\n")
+        || !armor.ends_with(b"\n-----END SSH SIGNATURE-----\n") {
         return None;
     }
     let flat = objects::flatten(armor);
@@ -91,7 +92,18 @@ pub fn gate() -> Option<u8> {
     if count > 1048576 {
         return None;
     }
-    let policy = objects::policy(&read(count)?);
+    let raw = read(count)?;
+    // Allow CRLF, never a CR separator between policy fields.
+    for line in raw.split(|b| *b == 10) {
+        let mut cr = false;
+        for &b in line {
+            if cr {
+                return None;
+            }
+            cr = b == 13;
+        }
+    }
+    let policy = objects::policy(&raw);
     let keys = keys(&policy)?;
     let mode = line()?;
     let replay = &mode[..] == b"replay";
@@ -136,6 +148,7 @@ pub fn gate() -> Option<u8> {
     let mut valid = vec![false; commits.len()];
     let mut allowed = vec![false; commits.len()];
     let mut combined = ancestor;
+    let mut rewritten = false;
     for &pos in &rows {
         let (id, body, links) = commits.get(pos)?;
         let (_, _, _, armor) = objects::parse(wide, false, body);
@@ -155,11 +168,14 @@ pub fn gate() -> Option<u8> {
                 label = "invalid";
             }
         }
-        if label != "allowed" {
+        if !(*valid.get(pos)? && *allowed.get(pos)?) {
             if clean.contains(&pos) {
                 label = "git-replay";
             } else {
                 combined = false;
+                if links.len() == 2 && (armor.is_empty() || armor.starts_with(b"-----BEGIN PGP ")) {
+                    rewritten = true;
+                }
             }
         }
         println!("{} {} {}", str::from_utf8(id).ok()?, label, str::from_utf8(&owner).ok()?);
@@ -169,6 +185,9 @@ pub fn gate() -> Option<u8> {
         return None;
     }
     let target = str::from_utf8(&commits.get(tip)?.0).ok()?;
+    if rewritten {
+        eprintln!("Possible squash, rebase or bot update. Preserve signed commits or review and sign locally.");
+    }
     if combined {
         println!("APPROVE {} commits tip {}", rows.len(), target);
         Some(0)
