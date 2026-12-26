@@ -52,16 +52,16 @@ git checkout --quiet --detach "$wanted"     # only after status 0
 
 ## Do you need it, if GitHub requires signed commits?
 
-GitHub accepts signatures by an account key or GitHub itself. This program checks your list of keys.
+GitHub requires verified signatures. Register SSH keys for signing. This program checks your list.
 
 | What happens | GitHub's rule | This program |
 |---|---|---|
 | A stolen token pushes an unsigned commit | stops it | stops it |
-| Somebody in a stolen account adds a key, or edits a file on the web page, where GitHub signs | takes it | stops it |
+| A stolen account adds a signing key or makes a GitHub-signed web edit | takes it | stops it |
 | A stolen admin account switches the rule off | takes it | stops it |
 | A force push replaces the history | needs the rule "Block force pushes" | stops it |
 | A merge signed by GitHub | checks incoming commits too | needs `--allow-clean-merges` and the replay conditions above |
-| A squash, rebase or bot update | unsigned commits can block even a squash GitHub would sign | stops commits without a listed signature |
+| A squash, rebase or bot update | unsigned commits can block a signed squash. Rebase and Merge leaves commits unsigned | needs a listed signature |
 | The laptop with the key is stolen | takes it | takes it |
 
 A workflow on the branch being checked can change in the same push. Keep the decision on a separate server or in a separately controlled deployment repository.
