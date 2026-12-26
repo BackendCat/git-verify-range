@@ -7,3 +7,5 @@ local_path_override(
 )
 
 bazel_dep(name = "ratchet")
+
+bazel_dep(name = "passhash")

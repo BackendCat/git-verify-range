@@ -11,6 +11,9 @@ fn main() -> u8 {
 
 #[unconfined]
 fn judge() -> Option<()> {
+    if word()? != 0x47520001 {
+        return None;
+    }
     let count = word()?;
     let base = word()?;
     let tip = word()?;
@@ -81,13 +84,57 @@ fn evidence(keys: &[[u8; 32]], selected: bool) -> Option<(bool, bool)> {
     io::stdin().read_exact(&mut key).ok()?;
     io::stdin().read_exact(&mut signature).ok()?;
 
+    let wide = flag()?;
     let length = word()?;
-    if length > 128 {
+    if length > 8 * 1024 * 1024 {
         return None;
     }
-    let mut message = vec![0u8; length];
-    io::stdin().read_exact(&mut message).ok()?;
-    Some((selected && ed25519::verify(&key, &message, &signature), keys.contains(&key)))
+    let mut payload = vec![0u8; length];
+    io::stdin().read_exact(&mut payload).ok()?;
+    if !selected {
+        return Some((false, false));
+    }
+    Some(check(keys, &key, wide, &payload, &signature))
+}
+
+fn check(
+    keys: &[[u8; 32]],
+    key: &[u8; 32],
+    wide: bool,
+    payload: &[u8],
+    signature: &[u8; 64],
+) -> (bool, bool)
+    ensures valid { result.0 ≡ true ↔ specs.Signed key.now wide payload.now signature.now }
+    ensures authorized { result.1 ≡ specs.listed key.now keys.now }
+{
+    let message = signed_data(wide, payload);
+    (ed25519::verify(key, &message, signature), listed(keys, key))
+}
+
+#[total]
+fn listed(keys: &[[u8; 32]], key: &[u8; 32]) -> bool
+    ensures { result ≡ specs.listed key.now keys.now }
+{
+    for candidate in keys {
+        if &candidate[..] == &key[..] {
+            return true;
+        }
+    }
+    false
+}
+
+fn signed_data(wide: bool, payload: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.message wide payload.now }
+{
+    if wide {
+        let mut bytes = b"SSHSIG\0\0\0\x03git\0\0\0\0\0\0\0\x06sha512\0\0\0\x40".to_vec();
+        bytes.extend_from_slice(&sha2_512::sha512(payload));
+        bytes
+    } else {
+        let mut bytes = b"SSHSIG\0\0\0\x03git\0\0\0\0\0\0\0\x06sha256\0\0\0\x20".to_vec();
+        bytes.extend_from_slice(&sha256::sha256(payload));
+        bytes
+    }
 }
 
 #[unconfined]

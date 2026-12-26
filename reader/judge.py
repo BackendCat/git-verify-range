@@ -22,7 +22,7 @@ def review(history, policy, waive):
 
 def encode(history, policy, waive):
     positions = history.positions
-    packet = bytearray()
+    packet = bytearray(word(0x47520001))
     for n in (len(positions), positions[history.base], positions[history.tip], waive, len(policy)):
         packet.extend(word(n))
     for key in policy:

@@ -4,6 +4,8 @@ rattle_binary(
     name = "judge",
     deps = [
         "//:gitrange",
+        "@passhash//hashing/sha256",
+        "@ratchet//hashing/sha2_512",
         "@ratchet//curve/ed25519",
         "@rattle//library/std",
     ],

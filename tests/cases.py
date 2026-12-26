@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """End-to-end tests against Git and a disposable, isolated local store."""
 
+from base64 import b64decode, b64encode
 from pathlib import Path
 import sys
 import tempfile
@@ -153,11 +154,19 @@ class Cases(unittest.TestCase):
         self.assertEqual([c["oid"] for c in report["commits"]], [tip, side])
 
     def test_other_namespace_and_hash(self):
-        for namespace, digest, status in [("git", "sha256", 0), ("file", "sha512", 1)]:
+        for namespace, digest, status in [("git", "sha256", 0), ("file", "sha512", 1),
+                                          ("relabeled", "sha512", 1)]:
             payload = self.repo.body(self.base)
-            armor = self.repo.run("ssh-keygen", "-Y", "sign", "-n", namespace, "-f",
+            armor = self.repo.run("ssh-keygen", "-Y", "sign", "-n",
+                                  "git" if namespace == "relabeled" else namespace, "-f",
                                   self.repo.key, "-O", "hashalg=" + digest, content=payload).stdout
             header, message = payload.split(b"\n\n", 1)
+            if namespace == "relabeled":
+                lines = armor.splitlines()
+                frame = b64decode(b"".join(lines[1:-1]))
+                altered = frame.replace(b"\0\0\0\x03git", b"\0\0\0\x03app")
+                self.assertNotEqual(altered, frame)
+                armor = b"\n".join([lines[0], b64encode(altered), lines[-1]])
             wrapped = armor.rstrip().replace(b"\n", b"\n ")
             oid = self.repo.write(header + b"\ngpgsig " + wrapped + b"\n\n" + message)
             self.repo.check(self.base, oid, "--allow-non-ancestor", codes=(status,))

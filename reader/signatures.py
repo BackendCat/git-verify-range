@@ -3,7 +3,7 @@
 from base64 import b64decode, b64encode
 from dataclasses import dataclass
 from enum import StrEnum
-from hashlib import sha256, sha512
+from hashlib import sha256
 from struct import pack, unpack
 import re
 
@@ -13,7 +13,7 @@ ED = b"ssh-ed25519"
 BEGIN = b"-----BEGIN SSH SIGNATURE-----"
 END = b"-----END SSH SIGNATURE-----"
 MAGIC = b"SSHSIG"
-DIGESTS = {b"sha256": sha256, b"sha512": sha512}
+DIGESTS = (b"sha256", b"sha512")
 MAX_POLICY = 1 << 20
 
 
@@ -32,12 +32,13 @@ class Evidence:
     fingerprint: str | None = None
     key: bytes = b""
     signature: bytes = b""
-    message: bytes = b""
+    wide: bool = False
+    payload: bytes = b""
 
     def wire(self):
         if self.refusal:
             return word(0)
-        return word(1) + self.key + self.signature + field(self.message)
+        return word(1) + self.key + self.signature + word(self.wide) + field(self.payload)
 
     def describe(self, policy, valid, listed):
         check(listed == (self.key in policy), "key membership disagreement")
@@ -124,9 +125,7 @@ def ssh(armor, payload):
     signature = signed.take()
     expect(len(signature) == 64 and signed.done())
 
-    message = MAGIC + field(namespace) + field(reserved) + field(digest)
-    message += field(DIGESTS[digest](payload).digest())
-    return Evidence(ED.decode(), None, fingerprint, public, signature, message)
+    return Evidence(ED.decode(), None, fingerprint, public, signature, digest == b"sha512", payload)
 
 
 def word(n):
