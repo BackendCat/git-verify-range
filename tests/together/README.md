@@ -4,13 +4,13 @@ Use this root when changing the dependencies of the range checker.
 Keep the checkouts beside git-verify-range. Set up Rattle in
 `git-verify-range/.cache/upstream` as in [Contributing](../../CONTRIBUTING.md).
 
-From this directory run `bazel test //:together --nocache_test_results --test_output=all`.
+From this directory in the source checkout run `bazel test //:together --nocache_test_results --test_output=all`.
 The root selects one checkout of each dependency. Overrides in other
 modules do not select versions here.
 
-Use passhash 0.3.0, Ratchet 0.4.1, Vintage 0.3.1, Treelog 0.1.1,
-Attested 0.1.1, git-verify-range 0.1.1, Rejoin 0.5.0 and KDBX
-0.4.0 (tested at fd68bdc). Older copies of SHA-512 or ChaCha20
+Select passhash 0.3.0 and Ratchet 0.4.1 at the root to use Vintage 0.3.1,
+Treelog 0.1.1, Attested 0.1.1, git-verify-range 0.1.1, Rejoin 0.5.0
+and KDBX 0.4.0 (fd68bdc) in one program. Older copies of SHA-512 or ChaCha20
 can have the same crate name as a target from passhash.
 
 The test passes the result of an inclusion check to the public range
