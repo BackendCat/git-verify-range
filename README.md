@@ -16,7 +16,7 @@ A signature cannot tell you which branch the signer intended. Start from a commi
 ## Example
 
 Ann signed the tip. The unsigned `Update dependencies` blocks the build.
-Try the [sample history](#install) with Git 2.38 or later.
+Run [Install](#install) first. Stay in the extracted folder.
 
 ```sh
 base=$(git -C app rev-parse HEAD~2)
