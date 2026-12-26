@@ -228,3 +228,11 @@ tip-is-new g base tip a ok =
   let fresh : New g base tip tip =
         (origin refl, λ back. rule.0.2 (omega (older back, older rule.1))) in
   (fresh, rule.2 tip rule.0.1 fresh)
+
+-- A merge at 0, its parents 1 and 2, and their common parent 3.
+
+both-sides : approve [ [], [ 0 ], [ 0 ], [ 1, 2 ] ] 3 0 [ true, true, true ] ≡ true
+both-sides = refl
+
+missing-side : approve [ [], [ 0 ], [ 0 ], [ 1, 2 ] ] 3 0 [ true, true ] ≡ false
+missing-side = refl

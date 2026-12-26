@@ -11,8 +11,8 @@ output is read, the commits get positions in a table, and each verdict is writte
 
 | Promise | Held by | Where |
 |---|---|---|
-| Status 0 means that TIP comes after BASE, and that each commit that TIP has and BASE has not is one that counts, on every side of every merge. | proof, and tests for the way from Git to the table | `decision` in [specs/Lib.antt](../specs/Lib.antt), `review`; [tests/histories.py](../tests/histories.py) |
-| Status 0 is never about nothing: TIP itself is a new commit, and it counts. | proof, and tests | `tip-is-new`; `test_same_commit_twice` |
+| In check mode, status 0 means that TIP comes after BASE, and that each commit that TIP has and BASE has not is one that counts, on every side of every merge. | proof for the table decision, tests for Git input and exit status | `decision` in [specs/Lib.antt](../specs/Lib.antt), `review`; [tests/histories.py](../tests/histories.py) |
+| In check mode, status 0 is never about nothing: TIP itself is a new commit, and it counts. | proof for the table decision, tests for the command | `tip-is-new`; `test_same_commit_twice` |
 | A commit counts by its signature exactly if its bytes have its ID, the signature in it is a good one by Ed25519 over all its other bytes, made for Git, and the list names that key. | proof, and tests with ssh-keygen and Git | `accepted` in [signature/src/lib.rt](../signature/src/lib.rt); `test_other_hash_and_other_namespace`, `test_damaged_signature` |
 | A range that is signed by people on the list is taken, also with SHA-256 IDs, packed, borrowed from another repository or in a worktree. | tests | `test_signed_by_somebody_on_the_list`, `test_sha256_repository`, `test_packed_borrowed_and_worktree` |
 | The verdict is the same as what Git says about ancestry and each signature. | tests, on 300 histories by chance in each run | [tests/histories.py](../tests/histories.py) |
