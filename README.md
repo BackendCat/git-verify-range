@@ -7,7 +7,7 @@ In a proved [Rattle](https://github.com/anthropics/rattle) build, the checker ca
 Tests cover the Git input, the script and the exception for clean merges. That exception is off by default.
 
 [![proved build](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml)
-[![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
+[![Linux and macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-e9a93c)](#install)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Example
@@ -100,6 +100,12 @@ Every new commit needs a listed signature. Read refusals in the job summary.
 After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEPLOYED_SHA` only after deployment.
 
 ## Install
+
+The proved build is for x86-64 Linux with AVX2.
+[Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
+Unproved means this build lacks Rattle's compiler proof.
+
+### Proved build
 
 You need x86-64 Linux with AVX2 (`grep -c avx2 /proc/cpuinfo` prints more than 0), Bash, GNU coreutils, and Git 2.38 or later.
 

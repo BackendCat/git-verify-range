@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - 2026-12-26
+
+- Add optional unproved archives for Apple silicon, Intel Macs, ARM64 Linux
+  and older x86-64 Linux processors. See [installation](docs/portable.md).
+- The proved x86-64 Linux archive ships independently.
+
 ## 0.2.0 - 2026-12-26
 
 Try `--propose` before requiring SSH signatures. Standard error now separates
