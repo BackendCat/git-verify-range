@@ -98,7 +98,8 @@ class Cases(unittest.TestCase):
         raw = self.repo.body(self.tip)
         lines = raw[raw.index(b"gpgsig "):raw.index(b"\n\n")]
         doubled = self.repo.write(raw.replace(lines, lines + b"\n" + lines))
-        self.repo.check(self.base, doubled, codes=(2,))
+        result = self.repo.check(self.base, doubled, codes=(2,))
+        self.assertIn("ambiguous signature", result["error"])
 
     def test_nul_and_misplaced_parent(self):
         raw = self.repo.body(self.tip)
@@ -109,11 +110,13 @@ class Cases(unittest.TestCase):
         original = self.repo.policy.read_text()
         for option in ['valid-before="19990101"', 'namespaces="file"', "cert-authority"]:
             self.repo.policy.write_text(original.replace('namespaces="git"', option))
-            self.repo.check(self.base, self.tip, codes=(2,))
+            result = self.repo.check(self.base, self.tip, codes=(2,))
+            self.assertIn("signer line", result["error"])
 
     def test_missing_ancestor_even_for_equal_pins(self):
         self.repo.loose(self.base).rename(self.root / "away")
-        self.repo.check(self.tip, self.tip, codes=(2,))
+        result = self.repo.check(self.tip, self.tip, codes=(2,))
+        self.assertIn(self.base, result["error"])
 
     def test_shallow_cut(self):
         (self.repo.path / ".git/shallow").write_text(self.tip + "\n")
