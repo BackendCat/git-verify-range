@@ -18,6 +18,7 @@ class Commit:
     tree: str
     parents: list[str]
     evidence: Evidence
+    bot: bool = False
 
 
 @dataclass(slots=True)
@@ -117,6 +118,7 @@ def commit(body, width):
     for _, identity in fields[i:i+2]:
         check(identity and b"\n" not in identity, "malformed identity header")
 
+    bot = any(label in fields[i][1].lower() for label in (b"[bot]", b"dependabot", b"renovate"))
     armor = None
     for j in range(i + 2, len(fields)):
         name, value = fields[j]
@@ -126,10 +128,10 @@ def commit(body, width):
             armor = value.replace(b"\n ", b"\n")
             signature_at = j
     if armor is None:
-        return Commit(tree, parents, Evidence())
+        return Commit(tree, parents, Evidence(), bot)
     del blocks[signature_at]
     payload = b"\n".join(blocks) + b"\n\n" + message
-    return Commit(tree, parents, inspect(armor, payload))
+    return Commit(tree, parents, inspect(armor, payload), bot)
 
 
 def tag(body, width):

@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from reader.contents import verify_contents
+from reader.decision import decide
 from reader.history import History
 from reader.judge import review
 from reader.refs import compare_tag
@@ -24,6 +25,8 @@ def main():
     parser.add_argument("--repo", default=".", help="bare repository or checkout root")
     parser.add_argument("--tag", help="also require this local tag to point to the TIP object")
     parser.add_argument("--allow-non-ancestor", action="store_true", help="waive ancestry, keep all signature checks")
+    parser.add_argument("--allow-clean-merges", action="store_true",
+                        help="accept two-parent merges with one base and an identical conflict-free Git replay")
     parser.add_argument("--json", action="store_true", help="emit one JSON document")
     args = parser.parse_args()
     signal.signal(signal.SIGALRM, expired)
@@ -56,7 +59,8 @@ def evaluate(args):
     with open_store(home, len(base)) as store:
         history = History(store, base, tip)
         contents = verify_contents(history)
-    report = review(history, policy, args.allow_non_ancestor)
+        report = review(history, policy, args.allow_non_ancestor)
+        decide(report, history, args)
     report.update(complete=True, contents=contents, base_object=base, tip_object=tip, tag_name=args.tag,
                   object_format=store.algorithm, policy_sha256=digest)
     return report
@@ -74,12 +78,21 @@ def render(report):
         lines.append(f"External submodule commits outside this check  {len(contents['external_gitlinks'])}")
     if not report["ancestor"]:
         lines.append("Base is not an ancestor" + (" (waived)" if report["allow_non_ancestor"] else ""))
+    if report["allow_clean_merges"]:
+        lines.append(f"Clean merge replay enabled with {report['replay_git']}")
     for tag in report["tags"]:
         lines.append(f"Tag (informational) {describe(tag)} -> {tag['target']}")
     lines.append(f"New commits  {len(report['commits'])}")
     for row in report["commits"]:
         kind = "merge" if len(row["parents"]) > 1 else "commit"
         lines.append(f"{kind} {describe(row)}")
+        if "hint" in row:
+            lines.append("  " + row["hint"])
+        if "replay" in row:
+            replay = row["replay"]
+            lines.append("  Git replay " + replay["status"])
+            for name in replay.get("files", replay.get("conflicts", [])):
+                lines.append("    " + ascii(name))
     return "\n".join(lines)
 
 
