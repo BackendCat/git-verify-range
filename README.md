@@ -5,6 +5,7 @@ Is every Git commit you deploy signed, or just the latest one?
 
 In a proved [Rattle](https://github.com/anthropics/rattle) build, the checker can approve a commit table only if the tip descends from the base and every new commit qualifies.
 Tests cover the Git input, the script and the exception for clean merges. That exception is off by default.
+A signature cannot tell you which branch the signer intended. Start from a commit you trust and keep your signer list outside the repository being checked.
 
 [![proved build](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml)
 [![Linux and macOS](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-e9a93c)](#install)
@@ -31,7 +32,9 @@ REFUSED: 1 of 2 new commits. Don't build b658eeda725465f10b1c3ea10c23adee4ca02fa
 **Git's own option would have taken it.** `git merge --verify-signatures` looks at the last commit only, and that one is signed.
 
 On a server, use full commit IDs from the fetch and check before checkout.
-Here `--allow-clean-merges` also accepts a merge that Git can reproduce cleanly.
+The server below has both files from [Install](#install) on PATH. With `--allow-clean-merges`, it accepts an unsigned merge
+if Git can replay it cleanly with the same tree. This can bring in an old signed branch.
+Omit the option if the merge itself must be signed.
 
 <!-- server -->
 ```bash
@@ -94,7 +97,8 @@ jobs:
           signers: signers
 ```
 
-This pinned Action uses 0.1.0 for enforcement. Run the 0.2.1 CLI locally for the proposal breakdown.
+This pinned Action uses 0.1.0. It holds large files in memory and can exhaust the memory available on the runner.
+Use the 0.2.1 CLI to stream large files or to count the commits omitted from a proposed signer list.
 The bare clone gets the history without checking out the application.
 Every new commit needs a listed signature. Read refusals in the job summary.
 After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEPLOYED_SHA` only after deployment.
@@ -126,7 +130,7 @@ curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2
 ```
 <!-- status 1 -->
 
-`sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git, and the program that judges.
+`sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git and a checker that verifies the commits.
 
 Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.2.1-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
 
@@ -138,7 +142,9 @@ One line for each person, in the form of Git's `allowed_signers`:
 ann@example.org namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFk...
 ```
 
-Let the history propose it:
+To draft a list from recent commits, run this in your project after installation.
+Choose an earlier commit in place of `HEAD~50` if you have fewer than 50 first-parent steps.
+If `signers.proposed` already exists, choose another output name to keep your changes.
 
 ```sh
 git verify-range "$(git rev-parse HEAD~50)..$(git rev-parse HEAD)" --propose > signers.proposed
@@ -154,7 +160,7 @@ An OpenPGP header proves nothing here. GitHub may sign a web merge itself.
 A squash replaces the original commits, and a rebase may leave new ones unsigned.
 Check the final IDs. Review a bot's changes before you sign them.
 
-Keep the list and the script on the server, where a push can't change them. If somebody leaves, remove the line. What already runs stays.
+Keep the list and the script on the server, where a push can't change them. If somebody leaves, remove the line. Removing a key has no effect on commits already in BASE.
 On rotation, confirm the new fingerprint independently. Remove the old key to refuse it on every new commit.
 Dates in commits cannot establish when a key was revoked. There is no lookup of revoked keys.
 
@@ -167,7 +173,7 @@ full IDs, since a name can point elsewhere a moment later.
 
 | Status | |
 |---|---|
-| 0 | Every new commit counts. Build TIP by its ID. |
+| 0 | With `--signers`, every new commit passed. Build TIP by its ID. A successful `--propose` only writes a draft. |
 | 1 | Refused. Each commit that is the reason is marked. |
 | 2 | It could not be checked: a wrong call, a shallow or partial clone, replaced or missing objects. Standard error says what to do. |
 | 3 | BASE and TIP are the same commit, so there was nothing to check. |
@@ -175,7 +181,7 @@ full IDs, since a name can point elsewhere a moment later.
 ## Compared to
 
 - **A line with `git log --format=%G?`** knows every kind of key and needs no installation. Many such lines give 0 for an empty range, after a force
-  push, or if Git fails. If yours doesn't, you gain mostly the merges.
+  push, or if Git fails. If your script already handles those cases, the main difference is the option to replay clean merges.
 - **[verify-commits](https://github.com/bitcoin/bitcoin/tree/master/contrib/verify-commits)** of Bitcoin Core does the same for OpenPGP keys.
 - **[sequoia-git](https://gitlab.com/sequoia-pgp/sequoia-git)** and **[guix git authenticate](https://guix.gnu.org/manual/en/html_node/Invoking-guix-git-authenticate.html)**
   use OpenPGP and keep the list in the repository, where signed commits change it. That is better for a project with many users.
@@ -190,10 +196,11 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 ## Limits
 
 - On one Linux builder, 50,000 signed commits with an empty tree took 7.6 seconds and 72 MiB. A single new 256 MB file in a small test history took under 7 MiB in both object formats.
+- The 0.2.1 CLI stops with status 2 for a commit over 64 MiB, a tree over 256 MiB or a file over 2 GB (2,000,000,000 bytes).
 - Only SSH keys of the kind `ssh-ed25519`. Others are refused by name.
 - **A signature doesn't say what a commit was meant for.** Somebody in a stolen account can take a forgotten branch of yours into `main`, if you
   signed it. With `--allow-clean-merges` the button is enough for that.
-- What was wrong in BASE before the first check stays.
+- The check assumes BASE and its history are trusted.
 - The author in a commit isn't compared with the name in the list.
 - Submodules and files in Git LFS aren't checked.
 - It reads the whole history each time: 83,000 commits (git/git) take 1.3 seconds and 210 MB on a laptop.
