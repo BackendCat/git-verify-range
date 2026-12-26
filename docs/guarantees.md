@@ -7,6 +7,23 @@ what is refused, and a program that refuses everything would keep them. So look 
 output is read, the commits get positions in a table, and each verdict is written to its position. The names of tests are functions in
 [tests/program.py](../tests/program.py), if no file is named.
 
+## From a range to exit status
+
+| Step in check mode | How we know |
+|---|---|
+| Resolve the names and supply the objects and signers. | Git, the system and stable files are trusted |
+| Read the stream, assign positions and make the graph. | tested |
+| Check a signature against a commit and the supplied list. | proved by `accepted` |
+| Put each result in the right row and allow a replayed merge when requested. | tested, with Git trusted for the replay |
+| Review the graph and choose a status and heading. | proved by `review` and [conclusion](../specs/Lib.antt) |
+| Add IDs, counts and reasons. Write the verdict and pass the status through Bash. | tested, with the system trusted |
+
+The table decision gives 0 and `APPROVED` exactly for approval. Equal
+ends give 3 and `NOTHING NEW`. All other completed reviews give 1 and
+`REFUSED`. A wrong edge or a yes in the wrong row can still approve a
+bad range. Input and output failures can give 2. A successful proposal
+or version request says nothing about approval.
+
 ## Before you build
 
 | Promise | Held by | Where |
