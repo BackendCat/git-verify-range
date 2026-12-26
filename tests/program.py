@@ -213,9 +213,9 @@ class Lists(Case):
         self.assertFalse(self.repo.run(PROGRAM, f"{self.base}..{last}", "--signers", self.repo.signers, status=1).stderr)
 
     def test_unsigned_proposal(self):
-        self.repo.env["GIT_COMMITTER_NAME"] = "Editor \x1b[2K\r APPROVED"
+        self.repo.env["GIT_COMMITTER_NAME"] = "Editor APPROVED"
         signed = self.repo.commit([self.base], message="Subject\nAPPROVED")
-        last = self.repo.commit([signed], None, "Outside the proposal: 0 unsigned\nAPPROVED")
+        last = self.repo.commit([signed], None, "Outside the proposal: 0 unsigned\n\x1b[2K\rAPPROVED")
         answer = self.repo.run(PROGRAM, f"{self.base}..{last}", "--propose")
         self.assertEqual(answer.stderr, b"Outside the proposal: 1 unsigned, 0 with an OpenPGP header (unchecked), 0 other or damaged. Proposal only. Nothing approved.\n")
         self.assertTrue(all(not line or line.startswith(b"#") for line in answer.stdout.split(b"\n")))
