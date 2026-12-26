@@ -1,5 +1,5 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌-◌
-from native.Bool use eqb
+from native.Bool use eqb, ltb
 from native.List use drop, get_or-drop, length, get_or, get_or-append, get_or-append_right, get_or-eq_default, length-append
 from std.Bool use Bool, true, false, not, cond, ◌||◌, ◌&&◌
 from std.List use List, [], ◌∷◌, ◌++◌
@@ -168,6 +168,7 @@ ancestor g base tip = bit (scan tip [] g) base
 
 abbrev pub approve : Graph → ℕ → ℕ → Bool → List Bool → List Bool → Bool
 approve g base tip waive valid allowed =
+  ltb base (length g) && ltb tip (length g) &&
   (waive || ancestor g base tip) && every valid allowed (rows g base tip)
 
 abbrev pub Permitted : List Bool → List Bool → ℕ → Type 0
@@ -175,6 +176,7 @@ Permitted valid allowed i = (bit valid i ≡ true) × (bit allowed i ≡ true)
 
 abbrev pub Policy : Graph → ℕ → ℕ → Bool → List Bool → List Bool → Type 0
 Policy g base tip waive valid allowed =
+  ((base < length g) × (tip < length g)) ×
   ((waive ≡ true) ⊎ Reaches g tip base) ×
   ((i : ℕ) → i < length g → New g base tip i → Permitted valid allowed i)
 
@@ -196,17 +198,20 @@ collect v a (i ∷ rest) good =
   let later = collect v a rest (λ j present. good j (grind_qf)) in
   grind_qf (here.0, here.1)
 
-pub decision : (g : Graph) (base tip : ℕ) (waive : Bool) (v a : List Bool) → base < length g →
+pub decision : (g : Graph) (base tip : ℕ) (waive : Bool) (v a : List Bool) →
   (approve g base tip waive v a ≡ true) ↔ Policy g base tip waive v a
-decision g base tip waive v a bound = (forward, backward)
+decision g base tip waive v a = (forward, backward)
   where
     forward : approve g base tip waive v a ≡ true → Policy g base tip waive v a
     forward ok =
+      let bound : base < length g = grind_qf in
       let cases : (waive ≡ true) ⊎ (ancestor g base tip ≡ true) = grind_qf in
-      (elim cases [ inl w ↦ inl w | inr hit ↦ inr ((paths g tip base bound).0 hit) ],
+      ((bound, grind_qf), elim cases [ inl w ↦ inl w | inr hit ↦ inr ((paths g tip base bound).0 hit) ],
         λ i h fresh. each v a (rows g base tip) (grind_qf) i (omega ((exact g base tip i).1 (h, fresh))))
     backward : Policy g base tip waive v a → approve g base tip waive v a ≡ true
     backward policy =
+      let bound = policy.0.0 in
+      let tipBound = policy.0.1 in
       let signed = collect v a (rows g base tip) (λ i present.
-            let pair = (exact g base tip i).0 (omega (unique g base tip i)) in policy.1 i pair.0 pair.1) in
-      elim policy.0 [ inl w ↦ grind_qf | inr path ↦ grind_qf ((paths g tip base bound).1 path) ]
+            let pair = (exact g base tip i).0 (omega (unique g base tip i)) in policy.2 i pair.0 pair.1) in
+      elim policy.1 [ inl w ↦ grind_qf | inr path ↦ grind_qf ((paths g tip base bound).1 path) ]

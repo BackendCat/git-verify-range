@@ -19,7 +19,8 @@ pub fn review(
     let new = reachable(children, tip);
     let rows = difference(&old, &new);
     let ancestor = marked(&new, base);
-    let approved = (waive || ancestor) && authorized(&rows, valid, allowed);
+    let approved = base < children.len() && tip < children.len()
+        && (waive || ancestor) && authorized(&rows, valid, allowed);
 
     (rows, ancestor, approved)
 }
@@ -114,4 +115,11 @@ fn same_tip_needs_no_new_signature() {
     let graph = [vec![], vec![0]];
     let (rows, ancestor, approved) = review(&graph, 0, 0, false, &[], &[]);
     assert!(rows.is_empty() && ancestor && approved);
+}
+
+#[test]
+fn a_waiver_still_requires_both_endpoints() {
+    let graph = [vec![]];
+    assert!(!review(&graph, 0, 1, true, &[], &[]).2);
+    assert!(!review(&graph, 1, 0, true, &[true], &[true]).2);
 }
