@@ -53,7 +53,7 @@ git checkout --quiet --detach "$wanted"     # only after status 0
 
 ## Do you need it, if GitHub requires signed commits?
 
-GitHub asks for a signature by any key of the account, or by GitHub itself. This program asks for one by a key that you wrote down.
+GitHub accepts signatures by an account key or GitHub itself. This program checks your list of keys.
 
 | What happens | GitHub's rule | This program |
 |---|---|---|
@@ -61,8 +61,8 @@ GitHub asks for a signature by any key of the account, or by GitHub itself. This
 | Somebody in a stolen account adds a key, or edits a file on the web page, where GitHub signs | takes it | stops it |
 | A stolen admin account switches the rule off | takes it | stops it |
 | A force push replaces the history | needs the rule "Block force pushes" | stops it |
-| The button "Create a merge commit" | takes it | with `--allow-clean-merges`: takes it if Git makes the same files again |
-| The buttons "Squash" and "Rebase", and bots such as Dependabot | takes what GitHub signs | **stops it, each time** |
+| A merge signed by GitHub | checks incoming commits too | `--allow-clean-merges` permits a clean replay with the same tree |
+| A squash, rebase or bot update | unsigned commits can block even a squash GitHub would sign | stops commits without a listed signature |
 | The laptop with the key is stolen | takes it | takes it |
 
 A workflow on the branch being checked can change in the same push. Keep the decision on a separate server or in a separately controlled deployment repository.
