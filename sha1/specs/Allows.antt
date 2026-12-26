@@ -1,9 +1,9 @@
 -- Block and padding proofs adapted from passhash 63cf776, hashing/sha256 (MIT).
--- What each function may do besides computing: nothing.
+-- Only the new incremental interface may allocate.
 
 from Prim.Native.String use String
-from RattleDescriptions.Mode use Allowance, no_more
+from RattleDescriptions.Mode use Allowance, allocations, no_more
 from std.List use List, [], ◌∷◌
 
 abbrev pub allowances {𝓁} : List (String × Allowance {𝓁})
-allowances = [ ("", no_more) ]
+allowances = [ ("", no_more), ("stream", allocations) ]
