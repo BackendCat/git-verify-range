@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "signature",
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//objects",
+        "@passhash//hashing/sha256",
+        "@ratchet//curve/ed25519",
+        "@ratchet//hashing/sha2_512",
+        "@rattle//library/std",
+    ],
+)

@@ -1,0 +1,21 @@
+//! Reads the commits of a range as Git gives them, and says which of them count. `git-verify-range` starts it.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+mod stream;
+
+const VERSION: &str = "0.1.0";
+
+fn main() -> u8 {
+    if std::env::args_os().len() > 1 {
+        println!("git-verify-range {}", VERSION);
+        return 0;
+    }
+    match stream::judge() {
+        Ok(status) => status,
+        Err(reason) => {
+            eprintln!("git-verify-range: {}", reason);
+            2
+        }
+    }
+}

@@ -4,7 +4,7 @@ rattle_library(
     name = "objects",
     visibility = ["//:__subpackages__"],
     deps = [
-        "//legacy",
+        "//sha1",
         "@passhash//hashing/sha256",
         "@rattle//library/std",
     ],

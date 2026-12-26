@@ -1,0 +1,404 @@
+//! What Git writes, turned into a table of commits with a verdict for each. Every commit and file is hashed again here, and a
+//! decoded key or signature only counts if it encodes to the same text again.
+
+use core::str;
+use std::collections::{HashMap, HashSet};
+use std::io::{self, Read};
+use git_verify_range::review;
+use signature::{Entry, accepted, signed_by};
+
+type Bytes = Vec<u8>;
+/// A commit: its ID, its bytes, and the lines of its header that name its tree and its parents.
+type Commit = (Bytes, Bytes, Vec<Bytes>);
+
+const CUT: &str = "Git's answer ended too early";
+const UNEXPECTED: &str = "Git's answer has a form that this program doesn't know";
+const LARGEST: usize = 2_000_000_000;
+
+struct Asked {
+    base: Bytes,
+    tip: Bytes,
+    policy: Vec<Entry>,
+    propose: bool,
+}
+
+pub fn judge() -> Result<u8, String> {
+    let asked = question()?;
+    let wide = asked.tip.len() == 64;
+    let mut positions = HashMap::new();
+    let mut contents = Contents { seen: HashMap::new(), needed: HashMap::new() };
+    let commits = objects_of_git(wide, &mut positions, &mut contents)?;
+    let base = *positions.get(&asked.base).ok_or("the first commit isn't in the history")?;
+    let tip = *positions.get(&asked.tip).ok_or("the last commit isn't in the history")?;
+    let children = children(&commits, &positions)?;
+    let redone = redone_merges(&commits, &positions)?;
+
+    let (new, _, _) = review(&children, base, tip, &[]);
+    for &at in &new {
+        contents.need(&commits[at].2[0][5..], true)?;
+    }
+    contents.complete()?;
+
+    let mut evidence = vec![false; commits.len()];
+    let mut refused = 0usize;
+    let mut foreign = false;
+    for &at in &new {
+        let (id, body, _) = &commits[at];
+        let verdict = by_signature(&asked.policy, wide, id, body);
+        if asked.propose {
+            if let Verdict::Unlisted(key) = &verdict {
+                println!("{} {}", text(key), text(id));
+            }
+            continue;
+        }
+        let who = match &verdict {
+            Verdict::Signed(name) => text(name),
+            _ if redone.contains(&at) => String::from("a merge, and Git makes the same one again"),
+            Verdict::Unlisted(key) => format!("signed, but the list has no key {}", text(key)),
+            Verdict::Bad(reason) => reason.clone(),
+        };
+        let good = redone.contains(&at) || if let Verdict::Signed(_) = &verdict { true } else { false };
+        evidence[at] = good;
+        if !good {
+            refused += 1;
+            foreign |= who.starts_with("signed with OpenPGP");
+        }
+        println!("{} {}  {}  \"{}\"", if good { "ok     " } else { "REFUSED" }, text(id), who, subject(body));
+    }
+    if asked.propose {
+        return Ok(0);
+    }
+
+    let (_, ancestor, approved) = review(&children, base, tip, &evidence);
+    let last = text(&asked.tip);
+    if approved {
+        println!("APPROVED: {}, up to {}", counted(new.len()), last);
+        return Ok(0);
+    }
+    if base == tip {
+        println!("NOTHING NEW: both ends are {}. Nothing was checked.", last);
+        return Ok(3);
+    }
+    if !ancestor {
+        println!("REFUSED: {} doesn't come after {}.", last, text(&asked.base));
+        println!("It is on another branch or older, or somebody rewrote the history (a force push).");
+    } else {
+        println!("REFUSED: {} of {}. Don't build {}", refused, counted(new.len()), last);
+    }
+    if foreign {
+        println!("GitHub signs with OpenPGP what its web page merges or edits. That names no person.");
+    }
+    Ok(1)
+}
+
+fn counted(n: usize) -> String {
+    if n == 1 { String::from("1 new commit") } else { format!("{} new commits", n) }
+}
+
+// ---- What the script asks
+
+fn question() -> Result<Asked, String> {
+    let mode = line()?;
+    let base = line()?;
+    let tip = line()?;
+    let count = number(&line()?)?;
+    let raw = read(count)?;
+    let propose = &mode[..] == b"propose";
+    if !propose && &mode[..] != b"check" {
+        return Err(String::from(UNEXPECTED));
+    }
+    let policy = objects::policy(&raw);
+    let mut at = 0usize;
+    for line in raw.split(|b| *b == b'\n') {
+        at += 1;
+        // The grammar takes a carriage return for a space, so it only is allowed where Windows puts it.
+        let inner = line.strip_suffix(b"\r").unwrap_or(line);
+        for entry in &objects::policy(line) {
+            if !canonical(&entry.1) || inner.contains(&b'\r') {
+                return Err(format!("line {} of the signers isn't NAME namespaces=\"git\" ssh-ed25519 KEY. \
+                    No other kind of key and no other option is known here.", at));
+            }
+        }
+    }
+    if policy.is_empty() && !propose {
+        return Err(String::from("the file of signers names nobody"));
+    }
+    Ok(Asked { base, tip, policy, propose })
+}
+
+fn canonical(encoded: &[u8]) -> bool {
+    let key: Option<[u8; 32]> = decode(encoded).and_then(|blob| blob.get(19..)?.try_into().ok());
+    key.is_some_and(|key| &objects::encoded_key(&key)[..] == encoded)
+}
+
+// ---- One commit
+
+enum Verdict {
+    /// By this name in the file of signers.
+    Signed(Bytes),
+    Unlisted(Bytes),
+    Bad(String),
+}
+
+fn by_signature(policy: &[Entry], wide: bool, id: &[u8], body: &[u8]) -> Verdict {
+    let (_, _, _, armor) = objects::parse(wide, false, body);
+    if armor.is_empty() {
+        return Verdict::Bad(String::from("not signed"));
+    }
+    if armor.starts_with(b"-----BEGIN PGP ") {
+        return Verdict::Bad(String::from("signed with OpenPGP, which isn't checked here"));
+    }
+    if !armor.starts_with(b"-----BEGIN SSH SIGNATURE-----\n") {
+        return Verdict::Bad(String::from("a signature of an unknown kind"));
+    }
+    if let Some((key, sha512, signature)) = packet(&armor) {
+        let encoded = objects::encoded_key(&key);
+        if accepted(policy, wide, id, body, &key, sha512, &signature) {
+            let entry = policy.iter().find(|entry| entry.1 == encoded);
+            return Verdict::Signed(entry.map(|entry| entry.0.clone()).unwrap_or_default());
+        }
+        if signed_by(policy, wide, id, body, &key, sha512, &signature).0 {
+            return Verdict::Unlisted(encoded);
+        }
+    } else if let Some(kind) = other_kind(&armor) {
+        return Verdict::Bad(format!("signed with a key of the kind {}, which isn't checked here", kind));
+    }
+    Verdict::Bad(String::from("the signature is not for this commit, or it is damaged"))
+}
+
+fn packet(armor: &[u8]) -> Option<([u8; 32], bool, [u8; 64])> {
+    let flat = objects::flatten(armor);
+    let frame = decode(flat.get(29..261)?)?;
+    let key = frame.get(33..65)?.try_into().ok()?;
+    let sha512 = frame.get(80..86)? == b"sha512";
+    let signature = frame.get(109..)?.try_into().ok()?;
+    Some((key, sha512, signature))
+}
+
+fn other_kind(armor: &[u8]) -> Option<String> {
+    let flat = objects::flatten(armor);
+    let frame = decode(flat.get(29..229)?)?;
+    let length = u32::from_be_bytes(frame.get(14..18)?.try_into().ok()?) as usize;
+    let kind = frame.get(18..18usize.checked_add(length)?)?;
+    if kind == b"ssh-ed25519" { None } else { Some(printable(kind)) }
+}
+
+// This only proposes bytes. Whoever uses them encodes them again and compares.
+fn decode(text: &[u8]) -> Option<Bytes> {
+    let mut out = Vec::new();
+    let mut bits = 0u32;
+    let mut phase = 0u8;
+    for &b in text {
+        if b == b'=' {
+            break;
+        }
+        let digit = match b {
+            b'A'..=b'Z' => b - 65,
+            b'a'..=b'z' => b - 71,
+            b'0'..=b'9' => b + 4,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        bits = (bits << 6) | digit as u32;
+        if phase == 1 {
+            out.push(((bits >> 4) % 256) as u8);
+        } else if phase == 2 {
+            out.push(((bits >> 2) % 256) as u8);
+        } else if phase == 3 {
+            out.push((bits % 256) as u8);
+        }
+        phase = phase.wrapping_add(1) % 4;
+    }
+    Some(out)
+}
+
+/// The first line of the message, for people.
+fn subject(body: &[u8]) -> String {
+    let mut empty = false;
+    for line in body.split(|b| *b == b'\n') {
+        if empty && !line.is_empty() {
+            return printable(line.get(..60).unwrap_or(line));
+        }
+        empty |= line.is_empty();
+    }
+    String::new()
+}
+
+/// Whoever made a commit chose its text, so nothing of it may steer the terminal.
+fn printable(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| if 32 <= *b && *b < 127 { *b as char } else { '?' }).collect()
+}
+
+// Only for names from the file of signers, IDs and base64, which are ASCII.
+fn text(bytes: &[u8]) -> String {
+    printable(bytes)
+}
+
+// ---- What Git writes
+
+fn line() -> Result<Bytes, String> {
+    let mut read = String::new();
+    io::stdin().read_line(&mut read).map_err(|_| String::from(UNEXPECTED))?;
+    let mut bytes = read.into_bytes();
+    if bytes.pop() != Some(b'\n') {
+        return Err(String::from(CUT));
+    }
+    Ok(bytes)
+}
+
+fn read(n: usize) -> Result<Bytes, String> {
+    if n > LARGEST {
+        return Err(String::from("a file has more than 2 GB"));
+    }
+    let mut bytes = vec![0u8; n];
+    io::stdin().read_exact(&mut bytes).map_err(|_| String::from(CUT))?;
+    Ok(bytes)
+}
+
+fn number(digits: &[u8]) -> Result<usize, String> {
+    str::from_utf8(digits).ok().and_then(|digits| digits.parse().ok()).ok_or(String::from(UNEXPECTED))
+}
+
+struct Contents {
+    /// Each tree and file that came, and whether it is a tree.
+    seen: HashMap<Bytes, bool>,
+    needed: HashMap<Bytes, bool>,
+}
+
+impl Contents {
+    fn need(&mut self, id: &[u8], tree: bool) -> Result<(), String> {
+        if self.needed.insert(id.to_vec(), tree) == Some(!tree) {
+            return Err(format!("{} is used as a folder and as a file", text(id)));
+        }
+        Ok(())
+    }
+
+    fn complete(&self) -> Result<(), String> {
+        for (id, tree) in &self.needed {
+            if self.seen.get(id) != Some(tree) {
+                return Err(format!("a new commit needs {}, and it is missing", text(id)));
+            }
+        }
+        Ok(())
+    }
+
+    fn tree(&mut self, mut body: &[u8], width: usize) -> Result<(), String> {
+        let bad = || String::from("a folder in a new commit has a form that Git doesn't make");
+        let mut names = HashSet::new();
+        while !body.is_empty() {
+            let mut parts = body.splitn(2, |b| *b == 0);
+            let mut item = parts.next().ok_or(bad())?.splitn(2, |b| *b == b' ');
+            let mode = item.next().ok_or(bad())?;
+            let name = item.next().ok_or(bad())?;
+            let rest = parts.next().ok_or(bad())?;
+            if name.is_empty() || name == b"." || name == b".." || name.contains(&b'/') || rest.len() < width
+                || !names.insert(name.to_vec()) {
+                return Err(bad());
+            }
+            // A submodule names a commit of another repository, which nobody has checked.
+            if mode != b"160000" {
+                self.need(&objects::id_text(&rest[..width]), mode == b"40000")?;
+            }
+            body = &rest[width..];
+        }
+        Ok(())
+    }
+}
+
+fn id_of(wide: bool, kind: &[u8], body: &[u8]) -> Bytes {
+    if kind == b"commit" {
+        return objects::id_text(&objects::oid(wide, false, body));
+    }
+    let mut frame = kind.to_vec();
+    frame.push(b' ');
+    frame.extend_from_slice(body.len().to_string().as_bytes());
+    frame.push(0);
+    frame.extend_from_slice(body);
+    if wide { objects::id_text(&sha256::sha256(&frame)) } else { objects::id_text(&sha1::sha1(&frame)) }
+}
+
+fn objects_of_git(
+    wide: bool, positions: &mut HashMap<Bytes, usize>, contents: &mut Contents,
+) -> Result<Vec<Commit>, String> {
+    let mut commits = Vec::new();
+    loop {
+        let header = line()?;
+        if &header[..] == b"objects-end" {
+            return Ok(commits);
+        }
+        let fields: Vec<&[u8]> = header.split(|b| *b == b' ').collect();
+        if fields.len() == 2 {
+            return Err(format!("{} is missing", printable(fields[0])));
+        }
+        if fields.len() != 3 {
+            return Err(String::from(UNEXPECTED));
+        }
+        let (id, kind) = (fields[0].to_vec(), fields[1]);
+        let body = read(number(fields[2])?)?;
+        if read(1)? != vec![b'\n'] {
+            return Err(String::from(UNEXPECTED));
+        }
+        if id_of(wide, kind, &body) != id {
+            return Err(format!("the bytes of {} don't have this ID. The repository is damaged.", printable(&id)));
+        }
+        if kind == b"commit" {
+            let (ok, links, _, _) = objects::parse(wide, false, &body);
+            if !ok {
+                return Err(format!("the commit {} has a form that this program doesn't know", printable(&id)));
+            }
+            if positions.insert(id.clone(), commits.len()).is_some() {
+                return Err(String::from(UNEXPECTED));
+            }
+            commits.push((id, body, links));
+        } else if kind == b"tree" || kind == b"blob" {
+            if kind == b"tree" {
+                contents.tree(&body, if wide { 32 } else { 20 })?;
+            }
+            contents.seen.insert(id, kind == b"tree");
+        } else {
+            return Err(String::from(UNEXPECTED));
+        }
+    }
+}
+
+/// For each commit the ones that name it as a parent. All parents have to be there, behind their children.
+fn children(commits: &[Commit], positions: &HashMap<Bytes, usize>) -> Result<Vec<Vec<usize>>, String> {
+    let mut children: Vec<Vec<usize>> = Vec::new();
+    for _ in commits {
+        children.push(Vec::new());
+    }
+    for (child, commit) in commits.iter().enumerate() {
+        for link in commit.2.iter().skip(1) {
+            let parent = *positions.get(&link[7..]).ok_or_else(|| format!("the parent {} is missing", text(&link[7..])))?;
+            if parent <= child {
+                return Err(String::from(UNEXPECTED));
+            }
+            children[parent].push(child);
+        }
+    }
+    Ok(children)
+}
+
+/// The merges that the script had Git make again. Each line has the commit, its two parents and the tree that Git made.
+fn redone_merges(commits: &[Commit], positions: &HashMap<Bytes, usize>) -> Result<HashSet<usize>, String> {
+    let mut redone = HashSet::new();
+    loop {
+        let record = line()?;
+        if &record[..] == b"complete" {
+            break;
+        }
+        let fields: Vec<&[u8]> = record.split(|b| *b == b' ').collect();
+        let at = *positions.get(fields[0]).ok_or(UNEXPECTED)?;
+        let links = &commits[at].2;
+        if fields.len() != 4 || links.len() != 3 || fields[1] == fields[2] || &links[1][7..] != fields[1]
+            || &links[2][7..] != fields[2] || &links[0][5..] != fields[3] {
+            return Err(String::from("a merge that was made again isn't the one in the history"));
+        }
+        redone.insert(at);
+    }
+    if io::stdin().read(&mut [0u8; 1]).ok() != Some(0) {
+        return Err(String::from(UNEXPECTED));
+    }
+    Ok(redone)
+}

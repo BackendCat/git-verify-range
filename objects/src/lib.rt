@@ -9,7 +9,7 @@ pub fn oid(wide: bool, tag: bool, body: &[u8]) -> Vec<u8>
     if wide {
         sha256::sha256(&bytes).to_vec()
     } else {
-        legacy::sha1(&bytes).to_vec()
+        sha1::sha1(&bytes).to_vec()
     }
 }
 

@@ -4,7 +4,7 @@ from RattleGenerated.Prelude use
     Bool, List, Option, Some, None, [], cond, drop, eqb, false, leb, length, ltb, not, take, true,
     ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌
 from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
-from Rattle.legacy.specs use sha1
+from Rattle.sha1.specs use sha1
 from Rattle.sha256.specs use sha256
 
 abbrev pub Bytes : Type 0

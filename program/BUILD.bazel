@@ -1,0 +1,14 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "checker",
+    deps = [
+        "//:git_verify_range",
+        "//objects",
+        "//sha1",
+        "//signature",
+        "@passhash//hashing/sha256",
+        "@rattle//library/std",
+    ],
+    o3 = True,
+)

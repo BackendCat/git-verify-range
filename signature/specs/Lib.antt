@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use Bool, ◌&&◌, ◌≡◌, List, ℕ, [], ◌∷◌, ◌++◌, ◌||◌, false, true
+from Rattle.ed25519.specs use Accepts
+from Rattle.sha256.specs use sha256
+from Rattle.sha2_512.specs use sha512
+pub use Rattle.objects.specs as obj
+
+abbrev pub Bytes : Type 0
+Bytes = List ℕ
+
+-- OpenSSH PROTOCOL.sshsig, signed data. Magic, namespace git, empty reserved
+-- field, hash name and digest. All string lengths are big endian.
+abbrev pub message : Bool → Bytes → Bytes
+message true payload =
+  [ 83, 83, 72, 83, 73, 71, 0, 0, 0, 3, 103, 105, 116, 0, 0, 0, 0,
+    0, 0, 0, 6, 115, 104, 97, 53, 49, 50, 0, 0, 0, 64 ] ++ sha512 payload
+message false payload =
+  [ 83, 83, 72, 83, 73, 71, 0, 0, 0, 3, 103, 105, 116, 0, 0, 0, 0,
+    0, 0, 0, 6, 115, 104, 97, 50, 53, 54, 0, 0, 0, 32 ] ++ sha256 payload
+
+abbrev pub Signed : Bytes → Bool → Bytes → Bytes → Type 0
+Signed key wide payload signature = Accepts key (message wide payload) signature
+
+-- The witness is the decoded SSH packet. Its canonical spelling must
+-- match the object's own armor after removing line feeds.
+abbrev pub bound : Bool → Bool → Bytes → Bytes → Bytes → Bool → Bytes → Bool
+bound wide tag id body key sha512 signature =
+  let (ok, links, payload, armor) = obj.parse wide tag body in
+  ok && obj.same (obj.id_text [] (obj.oid wide tag body)) id &&
+    obj.same (obj.flatten [] armor) (obj.envelope key sha512 signature)
+
+-- One of the keys that the file of signers names, in its canonical base64.
+abbrev pub permitted : Bytes → List (Bytes × Bytes) → Bool
+permitted encoded [] = false
+permitted encoded (entry ∷ rest) =
+  obj.same entry.1 encoded || permitted encoded rest
+
+-- The bytes have this ID, they carry exactly this SSH signature, and it is a good one over all other bytes of the commit.
+abbrev pub Good : Bool → Bytes → Bytes → Bytes → Bool → Bytes → Type 0
+Good wide id body key sha512 signature =
+  (bound wide false id body key sha512 signature ≡ true)
+  × Signed key sha512 (obj.parse wide false body).2 signature
+
+-- What makes a commit count by its own signature: that, and the file of signers names the key.
+abbrev pub SignedBy : Bool → Bytes → Bytes → Bytes → Bool → Bytes → List (Bytes × Bytes) → Type 0
+SignedBy wide id body key sha512 signature policy =
+  Good wide id body key sha512 signature × (permitted (obj.encoded_key key) policy ≡ true)

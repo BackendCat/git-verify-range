@@ -1,4 +1,4 @@
-module(name = "gitrange")
+module(name = "git_verify_range")
 
 bazel_dep(name = "rattle")
 local_path_override(

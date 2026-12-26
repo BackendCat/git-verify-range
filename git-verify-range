@@ -1,0 +1,161 @@
+#!/bin/bash -p
+# Says whether every new commit of a range was signed by somebody on your list.
+# This script only runs Git, away from every setting of the repository, and hands what Git writes to the checker beside it.
+set -euo pipefail
+export PATH=/usr/bin:/bin LC_ALL=C
+umask 077
+
+usage() {
+    cat <<'TEXT'
+Says whether every new commit of a range was signed by somebody on your list.
+
+usage: git-verify-range BASE..TIP --signers FILE [--repo FOLDER] [--allow-clean-merges]
+       git-verify-range BASE..TIP --propose [--repo FOLDER]
+
+BASE     the commit that you trust already, such as the one that runs now
+TIP      the commit that you want to build. Both are full IDs, as git rev-parse prints them.
+
+--signers FILE         one line for each person:  ann@example.org namespaces="git" ssh-ed25519 AAAA...
+                       Keep it where the new commits can't change it.
+--repo FOLDER          the repository, if it isn't the current folder
+--allow-clean-merges   also takes a merge of two commits without a signature of its own, if Git makes the same files again
+--propose              writes such a file from the keys in the range, for you to check each key. It approves nothing.
+
+Status: 0  Every new commit was signed by somebody on the list. Build TIP by its ID.
+        1  Refused. Each commit that is the reason is marked.
+        2  It could not be checked, and standard error says why.
+        3  BASE and TIP are the same commit, so there was nothing to check.
+Go on only after 0.
+TEXT
+}
+die() { printf 'git-verify-range: %s\n' "$@" >&2; exit 2; }
+
+range='' signers='' repo=. mode=check merges=
+while (( $# )); do
+    case $1 in
+        -h|--help) usage; exit ;;
+        --version) exec "$(dirname "$(realpath -- "$0")")/git-verify-range-checker" --version ;;
+        --signers|--repo)
+            (( $# > 1 )) || die "$1 needs a value"
+            if [[ $1 == --repo ]]; then repo=$2; else signers=$2; fi
+            shift ;;
+        --allow-clean-merges) merges=yes ;;
+        --propose) mode=propose ;;
+        -*) die "there is no option $1. --help lists them." ;;
+        *) [[ -z $range ]] || die "one range, please: $range or $1"; range=$1 ;;
+    esac
+    shift
+done
+[[ -n $range ]] || { usage >&2; exit 2; }
+[[ $range =~ ^([0-9a-f]{40}|[0-9a-f]{64})\.\.([0-9a-f]{40}|[0-9a-f]{64})$ ]] ||
+    die "$range isn't BASE..TIP with two full IDs." \
+        "A name such as main or v1.2 can point to another commit a moment later. Write \$(git rev-parse NAME) in its place."
+base=${BASH_REMATCH[1]} tip=${BASH_REMATCH[2]}
+[[ ${#base} == "${#tip}" ]] || die "the two IDs have different lengths"
+[[ $mode == propose || -n $signers ]] || die "--signers FILE is missing: whose signature counts?"
+[[ $mode == check || -z $signers$merges ]] || die "--propose goes with no other option but --repo"
+[[ -z $signers || ( -f $signers && -r $signers ) ]] || die "$signers can't be read"
+checker=$(dirname "$(realpath -- "$0")")/git-verify-range-checker
+[[ -x $checker ]] || die "$checker is missing. It has to be in the same folder as this script."
+
+# Where the objects are. Here Git reads the settings of the repository, so nothing but the two folders is asked.
+clean=(env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 git)
+there=("${clean[@]}" -c safe.directory='*' -C "$repo")
+common=$("${there[@]}" rev-parse --git-common-dir) || die "$repo isn't a Git repository"
+common=$(cd -- "$repo" && realpath -e -- "$common")
+[[ $common/ != *$'\n'* && -d $common/objects ]] || die "$common/objects can't be used"
+
+# With these, "git checkout TIP" would give other files than the ones that were signed.
+[[ ! -s $common/shallow ]] || die "this clone has only a part of the history. Get the rest: git fetch --unshallow" \
+    "(actions/checkout does the same with fetch-depth: 0)"
+[[ ! -s $common/info/grafts ]] || die "$common/info/grafts changes the history for Git. Remove it."
+replaced=$("${there[@]}" for-each-ref refs/replace) || die "the refs of $repo can't be read"
+[[ -z $replaced ]] || die "this repository replaces objects. List them: git replace -l. Remove them: git replace -d ID"
+
+# An empty repository that only borrows the objects: no settings, no hooks, no refs.
+view=$(mktemp -d)
+trap 'rm -rf -- "${view:?}"' EXIT
+"${clean[@]}" init --quiet --bare --template= --object-format="$( (( ${#tip} == 64 )) && echo sha256 || echo sha1)" "$view/git"
+mkdir -p "$view/git/objects/info"
+printf '%s\n' "$common/objects" >"$view/git/objects/info/alternates"
+if [[ -n $signers ]]; then cat -- "$signers" >"$view/signers"; else : >"$view/signers"; fi
+# A commit graph is a copy of the history that could be wrong, so Git reads the commits themselves.
+git=("${clean[@]}" --git-dir="$view/git" -c core.commitGraph=false)
+cd "$view"
+
+failed() {
+    die "$1. Git says:" "$(head -n 3 errors | tr -cd '\n -~')" \
+        "If something is missing, the clone is a partial one (--filter) or damaged. Make a full one."
+}
+run() { "${git[@]}" "$@" 2>errors; }
+
+base=$(run rev-parse --verify --quiet --end-of-options "$base^{commit}") || die "there is no commit $base in $repo"
+tip=$(run rev-parse --verify --quiet --end-of-options "$tip^{commit}") || die "there is no commit $tip in $repo. Fetch it first."
+
+run rev-list --topo-order "$base" "$tip" >commits || failed "the history can't be read"
+run rev-list "$base..$tip" >new || failed "the history can't be read"
+run rev-list --objects --no-object-names --no-walk --stdin <new | sort >all || failed "the files can't be read"
+[[ ! -s errors ]] || failed "the files can't be read"
+# Without the commits, which came already.
+sort new | comm -23 all - >contents
+
+: >redone
+if [[ -n $merges ]]; then
+    run rev-list --merges --parents "$base..$tip" >merges || failed "the merges can't be read"
+    while read -r id left right more; do
+        [[ -z $more && $left != "$right" ]] || continue
+        # With several common ancestors the result depends on how Git joins them. Status 1 is: there is none.
+        run merge-base --all "$left" "$right" >bases || (( $? == 1 )) || failed "a merge can't be made again"
+        [[ $(wc -l <bases) == 1 ]] || continue
+        # Status 1 is a conflict, which somebody resolved by hand.
+        if run merge-tree --write-tree --no-messages "$left" "$right" >tree; then
+            read -r made <tree
+            [[ $made != "$(run rev-parse "$id^{tree}")" ]] || printf '%s %s %s %s\n' "$id" "$left" "$right" "$made" >>redone
+        elif (( $? != 1 )); then
+            failed "a merge can't be made again (this needs Git 2.38 or later)"
+        fi
+    done <merges
+fi
+
+ask() {
+    printf '%s\n%s\n%s\n%s\n' "$mode" "$base" "$tip" "$(wc -c <signers)" && cat signers &&
+        cat commits contents | "${git[@]}" cat-file --batch 2>errors && printf 'objects-end\n' && cat redone && printf 'complete\n'
+}
+# Nothing is shown before each part has ended well.
+set +e
+ask | "$checker" >verdict
+ended=("${PIPESTATUS[@]}")
+set -e
+# 141 is Git's status if the checker stopped first and said why.
+(( ended[0] == 0 || ended[0] == 141 )) || failed "the objects can't be read"
+(( ended[1] != 2 )) || exit 2
+(( ended[0] == 0 )) || die "Git stopped early"
+(( ended[1] == 0 || ended[1] == 1 || ended[1] == 3 )) || die "the checker stopped with status ${ended[1]}"
+
+if [[ $mode == check ]]; then
+    cat verdict || exit 2
+    exit "${ended[1]}"
+fi
+
+cat <<TEXT
+# The keys that signed commits in ${base:0:12}..${tip:0:12}. This is a question, not a list of people to trust:
+# somebody who took over an account, and signed there, stands here too.
+# Ask the owner of each key, in another way than through this repository, for its fingerprint (ssh-keygen -lf KEY.pub),
+# then remove the # before the line. Remove the others.
+TEXT
+cut -d' ' -f1 verdict | sort | uniq -c | sort -rn | while read -r count key; do
+    awk -v key="$key" '$1 == key { print $2 }' verdict >by_key
+    run log --no-walk --stdin --format='%cs' <by_key | sort >days
+    run log --no-walk --stdin --format='%cn <%ce>' <by_key | tr -cd '\n -~' | sort | uniq -c | sort -rn >names
+    run log --no-walk --stdin --format='%ce' <by_key | tr -cd '\n0-9A-Za-z_.@+=-' | sort | uniq -c | sort -rn >mails
+    read -r _ mail <mails || true
+    printf '\n# %s commits, %s to %s, fingerprint SHA256:%s\n' "$count" "$(head -n1 days)" "$(tail -n1 days)" \
+        "$(base64 -d <<<"$key" | sha256sum | head -c 64 | tr a-f A-F | basenc --base16 -d | base64 | tr -d =)"
+    head -n 3 names | sed 's/^ *[0-9]* /# These commits name /'
+    printf '#%s namespaces="git" ssh-ed25519 %s\n' "${mail:-somebody}" "$key"
+done
+total=$(wc -l <new) known=$(wc -l <verdict)
+printf '\n# %s of %s new commits have no signature by an SSH key of the kind ed25519, the only one that is checked.\n' \
+    "$((total - known))" "$total"
+if [[ -s new ]]; then printf '# %s of all are merges. --allow-clean-merges can take those that Git makes again.\n' \
+    "$(run rev-list --merges --count "$base..$tip")"; fi

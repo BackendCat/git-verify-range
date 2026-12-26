@@ -1,9 +1,9 @@
 load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 rattle_library(
-    name = "gitrange",
+    name = "git_verify_range",
     visibility = ["//visibility:public"],
     deps = ["@rattle//library/std"],
 )
 
-rattle_test(name = "vectors", size = "small", crate = ":gitrange")
+rattle_test(name = "vectors", size = "small", crate = ":git_verify_range")
