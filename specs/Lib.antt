@@ -236,3 +236,13 @@ both-sides = refl
 
 missing-side : approve [ [], [ 0 ], [ 0 ], [ 1, 2 ] ] 3 0 [ true, true ] ≡ false
 missing-side = refl
+
+-- The checker's status and the word before the colon. The rest of the
+-- line (counts, IDs and explanation) is supplied by the program.
+abbrev pub conclusion : Graph → ℕ → ℕ → List Bool → ℕ × List ℕ
+conclusion g base tip accepted =
+  cond (approve g base tip accepted)
+    (0, [ 65, 80, 80, 82, 79, 86, 69, 68 ])                  -- APPROVED
+    (cond (eqb base tip)
+      (3, [ 78, 79, 84, 72, 73, 78, 71, 32, 78, 69, 87 ])   -- NOTHING NEW
+      (1, [ 82, 69, 70, 85, 83, 69, 68 ]))                  -- REFUSED

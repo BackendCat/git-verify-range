@@ -24,6 +24,24 @@ pub fn review(
     (rows, ancestor, approved)
 }
 
+/// The last decision in check mode. The status and heading travel
+/// together. An identical pair has its own status even for an empty table.
+#[total]
+pub fn conclusion(children: &[Vec<usize>], base: usize, tip: usize, accepted: &[bool])
+    -> (u8, &'static str, bool)
+    ensures { (result.0, result.1.now) ≡ specs.conclusion children.now base tip accepted.now }
+    ensures ancestor { result.2 ≡ specs.ancestor children.now base tip }
+{
+    let (_, ancestor, approved) = review(children, base, tip, accepted);
+    if approved {
+        return (0, "APPROVED", ancestor);
+    }
+    if base == tip {
+        return (3, "NOTHING NEW", ancestor);
+    }
+    (1, "REFUSED", ancestor)
+}
+
 #[total]
 fn reachable(children: &[Vec<usize>], root: usize) -> Vec<bool>
     ensures { result ≡ specs.scan root [] children.now }
