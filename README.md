@@ -1,5 +1,7 @@
 # git-verify-range
 
+The [GitHub Action](#in-github-actions) now stops with status 2 for a commit over 64 MiB or a tree over 256 MiB.
+
 Is every Git commit you deploy signed, or just the latest one?
 `git-verify-range` checks each new commit against your list of SSH Ed25519 keys.
 
@@ -90,15 +92,17 @@ jobs:
           git clone --bare "https://github.com/$APP.git" app.git
           tip=$(git -C app.git rev-parse HEAD)
           echo "tip=$tip" >> "$GITHUB_OUTPUT"
-      - uses: BackendCat/git-verify-range@0dfb23507a4e8190247c390708f3b9d34dfbf66a
+      - uses: BackendCat/git-verify-range@78cad653f82aa13317bfacb27a11a3fa5667e2e7
         with:
           repository: app.git
           range: ${{ vars.DEPLOYED_SHA }}..${{ steps.candidate.outputs.tip }}
           signers: signers
 ```
 
-This pinned Action uses 0.1.0. It holds large files in memory and can exhaust the memory available on the runner.
-Use the 0.2.1 CLI to stream large files or to count the commits omitted from a proposed signer list.
+The Action runs git-verify-range 0.2.1. It reads large files in 64 KiB blocks.
+If your workflow still uses 0.1.0, update the revision after `@`. That version holds whole files in memory and can exhaust the runner.
+Both versions stop at files over 2,000,000,000 bytes.
+
 The bare clone gets the history without checking out the application.
 Every new commit needs a listed signature. Read refusals in the job summary.
 After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEPLOYED_SHA` only after deployment.
