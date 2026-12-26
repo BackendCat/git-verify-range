@@ -1,5 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, ℕ, [], ◌∷◌, ltb, cond, ◌/◌, ◌%◌, ◌+◌, ◌++◌, ◌≡◌
 mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.objects.crate.needs use token-returns-goal
+from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.objects.crate.needs use decimal-returns-goal
 from RattleGenerated.Prelude use inl, inr, ◌-◌
 
@@ -25,3 +27,6 @@ pub decimal-returns {𝓁} : decimal-returns-goal {𝓁}
 decimal-returns known =
     let step = more_digits known.args.n (known.args.fuel - 1) in
     elim known.if-n-lt10.branch [ inl way ↦ grind (step) | inr way ↦ grind (step) ]
+
+pub token-returns {𝓁} : token-returns-goal {𝓁}
+token-returns known = grind (with_elements)

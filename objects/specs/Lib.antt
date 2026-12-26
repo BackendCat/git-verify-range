@@ -1,4 +1,5 @@
 from Prim.Native.Nat use suc, zero
+from native.List use get_or
 from RattleGenerated.Prelude use
     Bool, List, Option, Some, None, [], cond, drop, eqb, false, leb, length, ltb, not, take, true,
     ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌
@@ -165,3 +166,71 @@ parse wide tag body =
   let (p, seen, refs, payload, armor) = walk wide tag (0, false, [], [], []) complete in
   (absent 0 body && (eqb p 6 || eqb p 7), refs,
     cond (eqb p 7) payload (payload ++ tail), cond (eqb p 7) (armor ++ tail) armor)
+
+-- An allowed signers file carries labels, an optional Git namespace,
+-- the algorithm and a canonical encoded public key. Ignore trailing comments.
+abbrev pub finish : List Bytes → Bytes → List Bytes
+finish words word = cond (eqb (length word) 0) words (words ++ [ word ])
+
+abbrev pub words : List Bytes → Bytes → Bytes → List Bytes
+words done word [] = finish done word
+words done word (b ∷ bs) =
+  cond (eqb b 32 || eqb b 9 || eqb b 13)
+       (words (finish done word) [] bs) (words done (word ++ [ b ]) bs)
+
+abbrev pub labels : Bool → Bytes → Bool
+labels present [] = present
+labels present (b ∷ bs) =
+  cond (eqb b 44) (present && labels false bs)
+    ((digit b || letter b || eqb b 95 || eqb b 46 || eqb b 64 || eqb b 43 ||
+      eqb b 42 || eqb b 61 || eqb b 45) && labels true bs)
+
+abbrev pub token : List Bytes → ℕ → Bytes
+token fields i = get_or fields i []
+
+abbrev pub git_option : Bytes → Bool
+git_option word = same word [ 110, 97, 109, 101, 115, 112, 97, 99, 101, 115, 61, 34, 103, 105, 116, 34 ]
+
+abbrev pub ed : Bytes → Bool
+ed word = same word [ 115, 115, 104, 45, 101, 100, 50, 53, 53, 49, 57 ]
+
+abbrev pub Entries : Type 0
+Entries = List (Bytes × Bytes)
+
+abbrev pub add_entry : Entries → List Bytes → Entries
+add_entry entries fields =
+  let names = token fields 0 in
+  let i = cond (git_option (token fields 1)) 2 1 in
+  cond (eqb (length fields) 0 || prefix [ 35 ] names) entries
+    (entries ++ [ cond (labels false names && ed (token fields i))
+      (names, token fields (i + 1)) ([], []) ])
+
+abbrev pub entries : Entries → List Bytes → Entries
+entries done [] = done
+entries done (line ∷ rest) = entries (add_entry done (words [] [] line)) rest
+
+abbrev pub policy : Bytes → Entries
+policy raw =
+  let (complete, tail) = lines [] [] raw in
+  entries [] (complete ++ [ tail ])
+
+-- RFC 4648 section 4, with the tail bits followed by zeroes.
+abbrev pub symbol : ℕ → ℕ
+symbol n = cond (ltb n 26) (65 + n) (cond (ltb n 52) (71 + n)
+  (cond (ltb n 62) (n - 4) (cond (eqb n 62) 43 47)))
+
+abbrev pub encode : ℕ → ℕ → Bytes → Bytes → Bytes
+encode phase carry out [] =
+  cond (eqb phase 0) out
+    (cond (eqb phase 1) (out ++ [ symbol carry, 61, 61 ]) (out ++ [ symbol carry, 61 ]))
+encode phase carry out (x ∷ rest) =
+  cond (eqb phase 0) (encode 1 (16 * (x % 4)) (out ++ [ symbol (x / 4) ]) rest)
+  (cond (eqb phase 1) (encode 2 (4 * (x % 16)) (out ++ [ symbol (carry + x / 16) ]) rest)
+    (encode 0 0 (out ++ [ symbol (carry + x / 64), symbol (x % 64) ]) rest))
+
+abbrev pub public_blob : Bytes → Bytes
+public_blob key =
+  [ 0, 0, 0, 11, 115, 115, 104, 45, 101, 100, 50, 53, 53, 49, 57, 0, 0, 0, 32 ] ++ key
+
+abbrev pub encoded_key : Bytes → Bytes
+encoded_key key = encode 0 0 [] (public_blob key)

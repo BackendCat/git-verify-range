@@ -295,3 +295,175 @@ fn wide_commit_and_tag() {
     assert!(payload == b"object 1111111111111111111111111111111111111111\ntype tag\ntag name\n\nraw\xff\n".to_vec());
     assert!(trailer == b"-----BEGIN SSH SIGNATURE-----\nx".to_vec());
 }
+
+#[total]
+fn finish(mut words: Vec<Vec<u8>>, word: Vec<u8>) -> Vec<Vec<u8>>
+    ensures { result ≡ specs.finish words word }
+{
+    if !word.is_empty() {
+        words.push(word);
+    }
+    words
+}
+
+#[total]
+fn words(line: &[u8]) -> Vec<Vec<u8>>
+    ensures { result ≡ specs.words [] [] line.now }
+{
+    let mut done = Vec::new();
+    let mut word = Vec::new();
+    for &b in line {
+        if b == 32 || b == 9 || b == 13 {
+            done = finish(done, word);
+            word = Vec::new();
+        } else {
+            word.push(b);
+        }
+    }
+    finish(done, word)
+}
+
+#[total]
+fn labels(names: &[u8]) -> bool
+    ensures { result ≡ specs.labels false names.now }
+{
+    let mut present = false;
+    for &b in names {
+        if b == b',' {
+            if !present {
+                return false;
+            }
+            present = false;
+        } else {
+            let letter = 65 <= b && b <= 90 || 97 <= b && b <= 122;
+            let digit = 48 <= b && b <= 57;
+            if !(digit || letter || b == 95 || b == 46 || b == 64 || b == 43 ||
+                b == 42 || b == 61 || b == 45) {
+                return false;
+            }
+            present = true;
+        }
+    }
+    present
+}
+
+#[total]
+fn token(fields: &[Vec<u8>], i: usize) -> Vec<u8>
+    ensures { result ≡ specs.token fields.now i }
+{
+    if i < fields.len() { fields[i].to_vec() } else { Vec::new() }
+}
+
+type Entries = Vec<(Vec<u8>, Vec<u8>)>;
+
+#[total]
+fn add_entry(mut entries: Entries, fields: &[Vec<u8>]) -> Entries
+    ensures { result ≡ specs.add_entry entries fields.now }
+{
+    let names = token(fields, 0);
+    if fields.is_empty() || names.starts_with(b"#") {
+        return entries;
+    }
+    let option = token(fields, 1);
+    let i = if &option[..] == b"namespaces=\"git\"" { 2 } else { 1 };
+    if labels(&names) && &token(fields, i)[..] == b"ssh-ed25519" {
+        entries.push((names, token(fields, i + 1)));
+    } else {
+        // An empty key cannot match a canonical encoding.
+        entries.push((Vec::new(), Vec::new()));
+    }
+    entries
+}
+
+#[total]
+pub fn policy(raw: &[u8]) -> Entries
+    ensures { result ≡ specs.policy raw.now }
+{
+    let (mut complete, tail) = lines(raw);
+    complete.push(tail);
+    let mut entries = Vec::new();
+    for line in &complete {
+        entries = add_entry(entries, &words(line));
+    }
+    entries
+}
+
+#[total]
+fn symbol(n: u16) -> u8
+    ensures { result ≡ specs.symbol n }
+{
+    if n < 26 {
+        return (65 + n) as u8;
+    }
+    if n < 52 {
+        return (71 + n) as u8;
+    }
+    if n < 62 {
+        return (n - 4) as u8;
+    }
+    if n == 62 { 43 } else { 47 }
+}
+
+#[total]
+pub fn encode(bytes: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.encode 0 0 [] bytes.now }
+{
+    let mut phase = 0u8;
+    let mut carry = 0u8;
+    let mut out = Vec::new();
+    for &x in bytes {
+        if phase == 0 {
+            out.push(symbol((x / 4) as u16));
+            carry = 16 * (x % 4);
+            phase = 1;
+        } else if phase == 1 {
+            out.push(symbol(carry as u16 + (x / 16) as u16));
+            carry = 4 * (x % 16);
+            phase = 2;
+        } else {
+            out.push(symbol(carry as u16 + (x / 64) as u16));
+            out.push(symbol((x % 64) as u16));
+            carry = 0;
+            phase = 0;
+        }
+    }
+
+    if phase != 0 {
+        out.push(symbol(carry as u16));
+        out.push(b'=');
+        if phase == 1 {
+            out.push(b'=');
+        }
+    }
+    out
+}
+
+#[total]
+pub fn public_blob(key: &[u8; 32]) -> Vec<u8>
+    ensures { result ≡ specs.public_blob key.now }
+{
+    let mut blob = b"\0\0\0\x0bssh-ed25519\0\0\0\x20".to_vec();
+    blob.extend_from_slice(key);
+    blob
+}
+
+#[total]
+pub fn encoded_key(key: &[u8; 32]) -> Vec<u8>
+    ensures { result ≡ specs.encoded_key key.now }
+{
+    encode(&public_blob(key))
+}
+
+#[test]
+fn policy_tokens() {
+    let file = b"# owner\r\n\trole,team namespaces=\"git\"\tssh-ed25519 AAAA comment\r\nother ssh-ed25519 BBBB";
+    assert!(policy(file) == vec![
+        (b"role,team".to_vec(), b"AAAA".to_vec()),
+        (b"other".to_vec(), b"BBBB".to_vec()),
+    ]);
+    let invalid = policy(b"release namespaces=\"file\" ssh-ed25519 AAAA");
+    assert!(invalid == vec![(vec![], vec![])]);
+    assert!(encode(b"f") == b"Zg==".to_vec());
+    assert!(encode(b"fo") == b"Zm8=".to_vec());
+    assert!(encode(b"foo") == b"Zm9v".to_vec());
+}
