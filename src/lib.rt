@@ -1,0 +1,117 @@
+//! All parents of a commit have larger positions. The caller checks this order
+//! and indexes the signature evidence by the same immutable table.
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn review(
+    children: &[Vec<usize>],
+    base: usize,
+    tip: usize,
+    waive: bool,
+    valid: &[bool],
+    allowed: &[bool],
+) -> (Vec<usize>, bool, bool)
+    ensures rows { result.0 ≡ specs.rows children.now base tip }
+    ensures ancestor { result.1 ≡ specs.ancestor children.now base tip }
+    ensures approval { result.2 ≡ specs.approve children.now base tip waive valid.now allowed.now }
+{
+    let old = reachable(children, base);
+    let new = reachable(children, tip);
+    let rows = difference(&old, &new);
+    let ancestor = marked(&new, base);
+    let approved = (waive || ancestor) && authorized(&rows, valid, allowed);
+
+    (rows, ancestor, approved)
+}
+
+#[total]
+fn reachable(children: &[Vec<usize>], root: usize) -> Vec<bool>
+    ensures { result ≡ specs.scan root [] children.now }
+{
+    let mut marks = Vec::new();
+    for links in children {
+        let found = marks.len() == root || linked(&marks, links);
+        marks.push(found);
+    }
+    marks
+}
+
+#[total]
+fn linked(marks: &[bool], links: &[usize]) -> bool
+    ensures { result ≡ specs.linked marks.now links.now }
+{
+    for &child in links {
+        if marked(marks, child) {
+            return true;
+        }
+    }
+    false
+}
+
+#[total]
+fn marked(marks: &[bool], index: usize) -> bool
+    ensures { result ≡ specs.bit marks.now index }
+{
+    index < marks.len() && marks[index]
+}
+
+#[total]
+fn difference(old: &[bool], new: &[bool]) -> Vec<usize>
+    ensures { result ≡ specs.choose old.now 0 new.now }
+{
+    let mut rows = Vec::new();
+    let mut index = 0;
+    for &present in new {
+        if present && !marked(old, index) {
+            rows.push(index);
+        }
+        index += 1;
+    }
+    rows
+}
+
+#[total]
+fn authorized(rows: &[usize], valid: &[bool], allowed: &[bool]) -> bool
+    ensures { result ≡ specs.every valid.now allowed.now rows.now }
+{
+    for &index in rows {
+        if !marked(valid, index) || !marked(allowed, index) {
+            return false;
+        }
+    }
+    true
+}
+
+#[test]
+fn merge_includes_both_sides_once() {
+    let graph = [vec![], vec![0], vec![0], vec![1, 2], vec![3]];
+    let valid = [true, true, false, true, true];
+    let (rows, ancestor, approved) = review(&graph, 4, 0, false, &valid, &[true; 5]);
+    assert!(rows == vec![0, 1, 2, 3]);
+    assert!(ancestor && !approved);
+}
+
+#[test]
+fn missing_evidence_fails() {
+    let graph = [vec![], vec![0]];
+    assert!(!review(&graph, 1, 0, false, &[], &[true]).2);
+    assert!(!review(&graph, 1, 0, false, &[true], &[]).2);
+    assert!(review(&graph, 1, 0, false, &[true], &[true]).2);
+}
+
+#[test]
+fn divergence_needs_consent() {
+    let graph = [vec![], vec![], vec![0, 1]];
+    let (rows, ancestor, approved) = review(&graph, 1, 0, false, &[true], &[true]);
+    assert!(rows == vec![0]);
+    assert!(!ancestor && !approved);
+    assert!(review(&graph, 1, 0, true, &[true], &[true]).2);
+    assert!(!review(&graph, 1, 0, true, &[true], &[false]).2);
+}
+
+#[test]
+fn same_tip_needs_no_new_signature() {
+    let graph = [vec![], vec![0]];
+    let (rows, ancestor, approved) = review(&graph, 0, 0, false, &[], &[]);
+    assert!(rows.is_empty() && ancestor && approved);
+}
