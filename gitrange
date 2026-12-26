@@ -103,8 +103,10 @@ def render(report):
         if "replay" in row:
             replay = row["replay"]
             lines.append("  Git replay " + replay["status"])
-            for name in replay.get("files", replay.get("conflicts", [])):
-                lines.append("    " + ascii(name))
+            for name in replay.get("conflicts", []):
+                lines.append("    conflict " + ascii(name))
+            for name in replay.get("files", []):
+                lines.append("    differs  " + ascii(name))
     return "\n".join(lines)
 
 

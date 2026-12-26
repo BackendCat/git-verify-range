@@ -44,16 +44,19 @@ class Replay:
         expected = object_id(parts.pop(0), self.width)
         details = dict(base=base, computed=expected, recorded=node.tree)
         if run.returncode == 1:
-            return dict(status="conflict", conflicts=paths(parts), **details)
-        check(not parts, "unexpected merge output")
-        if expected == node.tree:
-            return dict(status="clean", **details)
+            details["conflicts"] = paths(parts)
+            status = "conflict"
+        else:
+            check(not parts, "unexpected merge output")
+            if expected == node.tree:
+                return dict(status="clean", **details)
+            status = "different-tree"
 
         diff = self.run("diff-tree", "--no-commit-id", "-r", "-z", "--no-renames",
                         "--no-ext-diff", "--no-textconv", "--name-only", expected, node.tree)
         names = diff.stdout.split(b"\0")
         check(names.pop() == b"", "invalid diff output")
-        return dict(status="different-tree", files=paths(names), **details)
+        return dict(status=status, files=paths(names), **details)
 
 
 def paths(names):

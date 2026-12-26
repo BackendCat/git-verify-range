@@ -74,6 +74,22 @@ class Merges(unittest.TestCase):
         (self.repo.path / ".git/info/attributes").write_text("x merge=union\n")
         self.assertEqual(self.check(tip)["replay"]["status"], "conflict")
 
+    def test_conflict_tree_cannot_pass(self):
+        self.base = self.node([], {b"x": b"old\n"})
+        left = self.node([self.base], {b"x": b"left\n"})
+        right = self.node([self.base], {b"x": b"right\n"})
+        replay = self.repo.run("git", "merge-tree", "--write-tree", left, right, codes=(1,))
+        self.repo.tree = replay.stdout.splitlines()[0].decode()
+        tip = self.repo.create([left, right], "unsigned", "record conflict markers")
+        result = self.check(tip)["replay"]
+        self.assertEqual(result["status"], "conflict")
+        self.assertEqual(result["recorded"], result["computed"])
+        self.assertEqual(result["files"], [])
+        extra = self.node([left, right], {b"x": b"resolved", b"added": b"new"}, "unsigned")
+        result = self.check(extra)["replay"]
+        self.assertEqual(result["conflicts"], ["x"])
+        self.assertEqual(result["files"], ["added", "x"])
+
     def test_rename_and_edit(self):
         self.base = self.node([], {b"old": b"original"})
         left = self.node([self.base], {b"new": b"original"})
