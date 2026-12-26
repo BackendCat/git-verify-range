@@ -1,7 +1,7 @@
 # What a release job must trust
 
 * Install the program and its Rattle worker outside the supplied tree.
-  Run with a trusted OS, Python, Git, filesystem and temporary directory.
+  Run with a trusted OS, Git, filesystem and temporary directory.
   Give the reader a stable local snapshot. Do not let writers race the
   scan. Treat Git's pack decoder as code that must safely handle input.
 * Retain the approved base ID and choose the candidate ID independently.
@@ -14,14 +14,14 @@
   labels the key. No comparison with a self-asserted email. Decide key
   retirement and revocation before making this snapshot. A timestamp in
   the commit provides no independent clock.
-* The Python reader proposes links, policy entries and decoded SSH
+* In the extended CLI the Python reader proposes links, policy entries and decoded SSH
   fields. The Rattle worker checks them against raw policy, commit
   and tag bytes. It constructs the SSH message from the parsed bytes.
   Verification relies on ratchet's strict Ed25519 contract, the hash
   implementations, their specifications and the toolchain. See
   [the graph and byte contracts](graph.md). A tag cannot substitute
   for a commit signature.
-* Trust Python to pass the selected policy and objects, resolve and
+* In that CLI trust Python to pass the selected policy and objects, resolve and
   peel endpoint pins, enforce reader limits and keep the ID table
   unique. Trust the worker pipe code to construct the graph from
   checked links and enforce the results of the pure functions.
@@ -36,6 +36,31 @@
   fetched dependencies and generated binaries are outside this check.
   An equal pair of pins still requires complete history. A failed run,
   a killed process and truncated output give no approval.
+
+## Static entry point
+
+Trust the Bash script, GNU utilities and Git to isolate the input
+store and supply the requested pins and policy file. rev-list suggests
+an order. The executable reads cat-file output, checks each hash,
+derives links from parsed bytes and requires every parent and content
+reference locally. It checks tag targets, topological order, policy
+key encodings and the SSH witness against the proved functions. Trust
+the stream framing, table assembly, content checks and reporting in
+worker/src/batch.rt. These have no end-to-end functional theorem.
+Gitlinks remain external.
+
+A terminator after the objects and a completion record after the replay
+stream are mandatory. The script withholds stdout until Git, the pipe
+producer and the judge have exited successfully or returned a complete
+refusal. The script is responsible for replay status and base counts.
+The judge binds each match to a commit, both parents in order and the
+recorded tree. This path attempts replay for every new merge when
+enabled. A signed merge can pass even if its replay differs.
+
+This path accepts up to 64 MiB per content object, 8 MiB per commit
+or tag, 512 MiB of history and 4 GiB of content. It buffers an object
+and retains the commit bodies. Reader limits below describe the
+extended entry point. Bound CPU, memory, disk and time externally.
 
 ## Object identity
 

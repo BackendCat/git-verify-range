@@ -3,6 +3,24 @@
 Check a Git update against a release team's public keys. Run this
 from a trusted installation, outside the supplied repository.
 
+## Static SSH check
+
+```sh
+./gitrange-static "$approved..$candidate" "$snapshot" "$release_keys"
+./gitrange-static "$approved..$candidate" "$snapshot" "$release_keys" --allow-clean-merges
+```
+
+One static Rattle executable reads Git's batch stream. A Bash script
+isolates Git and waits for both processes. It needs GNU utilities and
+Git. It runs without Python. It requires ancestry and reports each
+new commit, its SSH status or Git replay, and a verified key blob when
+available. Use the exit code and the final summary together.
+
+## Extended check
+
+Use the Python adapter with the same executable for JSON, comparison
+with a local tag name, a deliberate ancestry waiver or external GnuPG.
+
 ```sh
 ./gitrange "$approved..$candidate" --repo "$snapshot" --signers "$release_keys"
 ./gitrange "$approved..$candidate" --repo "$snapshot" --signers "$release_keys" --json
@@ -117,10 +135,11 @@ and test `@gitrange//:vectors`, `@gitrange//objects:vectors` and
 `@gitrange//legacy:vectors`. Copy the resulting Linux x86-64 executable
 to `.cache/judge` beside this README. Keep that directory private to the
 installation. The worker and reader must come from the same revision.
-The CLI needs Python 3.11 or later and Git with --no-lazy-fetch. It uses
-/usr/bin/python3 and /usr/bin/git. The project does not ship a binary.
+Use /usr/bin/git with --no-lazy-fetch. The extended CLI also
+needs /usr/bin/python3 version 3.11 or later. The project does not ship a binary.
 
-Run tests/cases.py, tests/merges.py, tests/pgp.py, tests/faults.py and
+Run tests/cases.py, tests/stream.py, tests/merges.py, tests/pgp.py,
+tests/faults.py and
 tests/histories.py in a disposable directory. They use Git, ssh-keygen
 and GnuPG with synthetic identities. The
 public comparison also needs jq, the three bare clones named in
