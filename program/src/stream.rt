@@ -78,26 +78,24 @@ pub fn judge() -> Result<u8, String> {
         return Ok(0);
     }
 
-    let (_, ancestor, approved) = review(&children, base, tip, &evidence);
+    let (status, heading, ancestor) = git_verify_range::conclusion(&children, base, tip, &evidence);
     let last = text(&asked.tip);
-    if approved {
-        println!("APPROVED: {}, up to {}", counted(new.len()), last);
-        return Ok(0);
-    }
-    if base == tip {
-        println!("NOTHING NEW: both ends are {}. Nothing was checked.", last);
-        return Ok(3);
-    }
-    if !ancestor {
-        println!("REFUSED: {} doesn't come after {}.", last, text(&asked.base));
-        println!("It is on another branch or older, or somebody rewrote the history (a force push).");
+    if status == 0 {
+        println!("{}: {}, up to {}", heading, counted(new.len()), last);
+    } else if status == 3 {
+        println!("{}: both ends are {}. Nothing was checked.", heading, last);
     } else {
-        println!("REFUSED: {} of {}. Don't build {}", refused, counted(new.len()), last);
+        if !ancestor {
+            println!("{}: {} doesn't come after {}.", heading, last, text(&asked.base));
+            println!("It is on another branch or older, or somebody rewrote the history (a force push).");
+        } else {
+            println!("{}: {} of {}. Don't build {}", heading, refused, counted(new.len()), last);
+        }
+        if foreign {
+            println!("GitHub signs with OpenPGP what its web page merges or edits. That names no person.");
+        }
     }
-    if foreign {
-        println!("GitHub signs with OpenPGP what its web page merges or edits. That names no person.");
-    }
-    Ok(1)
+    Ok(status)
 }
 
 fn counted(n: usize) -> String {
