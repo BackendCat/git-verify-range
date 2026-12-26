@@ -2,7 +2,10 @@
 
 ## 0.1.1 - 2026-12-26
 
-The archive includes the README, its documents, a Git bundle and a list of signers. The example has an unsigned commit below a signed one. Nothing in the program changed.
+The archive includes the README, its documents, a Git bundle and a list of signers. The example has an unsigned commit below a signed one.
+
+The SSH checker and Ed25519 now use the same SHA-512. The rules for accepting a range stay the same.
+Use passhash 0.3.0 and Ratchet 0.4.1 in the root module.
 
 ## 0.1.0 - 2026-12-26
 
