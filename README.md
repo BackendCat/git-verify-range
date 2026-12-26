@@ -1,7 +1,10 @@
 # git-verify-range
 
-Checks on your own server, before it builds or deploys, that somebody on your list signed every new commit.<br>
-Whoever steals a GitHub account can push with it, but can't sign with the SSH key on your laptop.
+Is every Git commit you deploy signed, or just the latest one?
+`git-verify-range` checks each new commit against your list of SSH Ed25519 keys.
+
+In a proved [Rattle](https://github.com/anthropics/rattle) build, the checker can approve a commit table only if the tip descends from the base and every new commit qualifies.
+Tests cover the Git input, the script and the exception for clean merges. That exception is off by default.
 
 [![proved build](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/git-verify-range/actions/workflows/proved.yml)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
@@ -9,7 +12,26 @@ Whoever steals a GitHub account can push with it, but can't sign with the SSH ke
 
 ## Example
 
-A server that updates itself from GitHub every few minutes, with the check in between:
+Ann signed the tip. The unsigned `Update dependencies` blocks the build.
+Try the [sample history](#install) with Git 2.38 or later.
+
+```sh
+base=$(git -C app rev-parse HEAD~2)
+tip=$(git -C app rev-parse HEAD)
+./git-verify-range "$base..$tip" --repo app --signers examples/signers
+```
+
+<!-- output of the next script -->
+```text
+ok      b658eeda725465f10b1c3ea10c23adee4ca02fa7  ann@example.org  "Round the tax per line"
+REFUSED 0244da4ce05200827ef415c18a74ae7ff687a4ca  not signed  "Update dependencies"
+REFUSED: 1 of 2 new commits. Don't build b658eeda725465f10b1c3ea10c23adee4ca02fa7
+```
+
+**Git's own option would have taken it.** `git merge --verify-signatures` looks at the last commit only, and that one is signed.
+
+On a server, use full commit IDs from the fetch and check before checkout.
+Here `--allow-clean-merges` also accepts a merge that Git can reproduce cleanly.
 
 <!-- server -->
 ```bash
@@ -23,17 +45,6 @@ wanted=$(git rev-parse FETCH_HEAD)
 git verify-range "$running..$wanted" --signers /etc/app/signers --allow-clean-merges
 git checkout --quiet --detach "$wanted"     # only after status 0
 ```
-
-Somebody pushed from Ann's account. Ann worked on, and signed the next commit. The server stays where it is:
-
-<!-- output of the next script -->
-```text
-ok      b658eeda725465f10b1c3ea10c23adee4ca02fa7  ann@example.org  "Round the tax per line"
-REFUSED 0244da4ce05200827ef415c18a74ae7ff687a4ca  not signed  "Update dependencies"
-REFUSED: 1 of 2 new commits. Don't build b658eeda725465f10b1c3ea10c23adee4ca02fa7
-```
-
-**Git's own option would have taken it.** `git merge --verify-signatures` looks at the last commit only, and that one is signed.
 
 ## Do you need it, if GitHub requires signed commits?
 
@@ -65,8 +76,9 @@ curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.1
   tar -xf git-verify-range-0.1.1-linux-x86_64.tar.gz &&
   cd git-verify-range-0.1.1-linux-x86_64 &&
   git clone -q examples/history.bundle app &&
-  ./git-verify-range 0aa0651a85e36126af599b07b65c1088872ad2db..b658eeda725465f10b1c3ea10c23adee4ca02fa7 \
-    --repo app --signers examples/signers
+  base=$(git -C app rev-parse HEAD~2) &&
+  tip=$(git -C app rev-parse HEAD) &&
+  ./git-verify-range "$base..$tip" --repo app --signers examples/signers
 ```
 <!-- status 1 -->
 
@@ -137,6 +149,8 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 - [What it promises, and what it doesn't](docs/guarantees.md)
 - [How to build, prove and test](CONTRIBUTING.md)
 - [Changes](CHANGELOG.md)
+
+Did it find something, or miss something? [Tell us](https://github.com/BackendCat/git-verify-range/issues)
 
 ## License
 
