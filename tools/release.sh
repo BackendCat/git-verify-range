@@ -41,8 +41,10 @@ tools/licenses.sh "${PASSHASH:-.cache/passhash}" "${RATCHET:-.cache/ratchet}" > 
 
 # Only tracked documents, linked files and example inputs belong in the archive.
 git -c tar.umask=0022 archive HEAD -- \
-  LICENSE README.md CHANGELOG.md docs CONTRIBUTING.md SECURITY.md examples/history.bundle examples/signers \
+  LICENSE README.md CHANGELOG.md docs CONTRIBUTING.md SECURITY.md example/history.bundle example/signers \
   signature/src/lib.rt specs/Lib.antt tests/histories.py tests/merges.py tests/program.py tests/readme.py | tar -xf - -C "$out/$name"
+
+mv "$out/$name/example" "$out/$name/examples"
 
 committed=$(git log -1 --format=%ct)
 (

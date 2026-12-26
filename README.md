@@ -60,20 +60,19 @@ These lines fetch the program and a small history with the two commits from abov
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.1.0/git-verify-range-0.1.0-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c git-verify-range-0.1.0-linux-x86_64.tar.gz.sha256 &&
-  tar -xf git-verify-range-0.1.0-linux-x86_64.tar.gz &&
-  cd git-verify-range-0.1.0-linux-x86_64 &&
-  curl -fLO "https://raw.githubusercontent.com/BackendCat/git-verify-range/main/example/{history.bundle,signers}" &&
-  git clone -q history.bundle app &&
+curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.1.1/git-verify-range-0.1.1-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c git-verify-range-0.1.1-linux-x86_64.tar.gz.sha256 &&
+  tar -xf git-verify-range-0.1.1-linux-x86_64.tar.gz &&
+  cd git-verify-range-0.1.1-linux-x86_64 &&
+  git clone -q examples/history.bundle app &&
   ./git-verify-range 0aa0651a85e36126af599b07b65c1088872ad2db..b658eeda725465f10b1c3ea10c23adee4ca02fa7 \
-    --repo app --signers signers
+    --repo app --signers examples/signers
 ```
 <!-- status 1 -->
 
 `sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git, and the program that judges.
 
-Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.1.0-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.1.1-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
 
 ## The list
 
