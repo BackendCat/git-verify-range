@@ -70,3 +70,7 @@ output is read, the commits get positions in a table, and each verdict is writte
 - **Submodules, Git LFS, and what your build downloads.** The signed commit holds only their names. Check them where they are used.
 - **A bound on time and memory.** The commits of the whole history are held in memory, and files of more than 2 GB give status 2. A merge can be made so
   that Git needs long for it.
+
+## Rebuilding a release
+
+In a source checkout on Linux x86-64 with Bazelisk as bazel, Git, curl, zstd, GNU tar, gzip and a C toolchain, `tools/rebuild.sh vX.Y.Z` fetches the tag, checks the pinned Rattle compiler package, builds the program and compares the whole archive byte for byte with the download.
