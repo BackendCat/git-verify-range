@@ -16,7 +16,7 @@ jobs:
       actions: read
       contents: read
     steps:
-      - uses: BackendCat/rattle-prebuilt/portable/reference@c6fa6fa9b64bf396f3f2ada93b5979e59d411c9e
+      - uses: BackendCat/rattle-prebuilt/portable/reference@ce07dd66f9d69dbb2f79bda3fe94222e6bf29ed4
         with:
           token: ${{ github.token }}
 
@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: BackendCat/rattle-prebuilt/portable@c6fa6fa9b64bf396f3f2ada93b5979e59d411c9e
+      - uses: BackendCat/rattle-prebuilt/portable@ce07dd66f9d69dbb2f79bda3fe94222e6bf29ed4
         with:
           app: git-verify-range
 
@@ -52,7 +52,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: BackendCat/rattle-prebuilt/portable@c6fa6fa9b64bf396f3f2ada93b5979e59d411c9e
+      - uses: BackendCat/rattle-prebuilt/portable@ce07dd66f9d69dbb2f79bda3fe94222e6bf29ed4
         with:
           app: git-verify-range
           target: ${{ matrix.target }}
@@ -69,7 +69,7 @@ jobs:
       digest: ${{ steps.check.outputs.digest }}
     steps:
       - id: check
-        uses: BackendCat/rattle-prebuilt/portable/gate@c6fa6fa9b64bf396f3f2ada93b5979e59d411c9e
+        uses: BackendCat/rattle-prebuilt/portable/gate@ce07dd66f9d69dbb2f79bda3fe94222e6bf29ed4
         with:
           name: git-verify-range
           token: ${{ github.token }}
@@ -85,7 +85,7 @@ jobs:
       contents: write
     steps:
       - id: check
-        uses: BackendCat/rattle-prebuilt/portable/gate@c6fa6fa9b64bf396f3f2ada93b5979e59d411c9e
+        uses: BackendCat/rattle-prebuilt/portable/gate@ce07dd66f9d69dbb2f79bda3fe94222e6bf29ed4
         with:
           name: git-verify-range
           token: ${{ github.token }}
