@@ -31,6 +31,9 @@ class Merges(unittest.TestCase):
 
     def check(self, tip, approve=False):
         report = self.repo.check(self.base, tip, OPTION, codes=(int(not approve),))
+        gate = self.repo.run(TOOL.with_name("gitrange-static"), self.base + ".." + tip,
+                             self.repo.path, self.repo.policy, OPTION, codes=(int(not approve),))
+        self.assertEqual(b"APPROVE" in gate.stdout, approve)
         self.assertFalse(report["ssh_approved"])
         row = report["commits"][0]
         self.assertEqual(row["oid"], tip)

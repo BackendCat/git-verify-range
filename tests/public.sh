@@ -14,6 +14,12 @@ verify_range() {
     jq -r '.commits[].oid' "$repo.json" | sort >reported
     diff -u expected reported
 
+    status=0
+    timeout 60 "$tool-static" "$range" "$repo" release >gate || status=$?
+    test "$status" = 1
+    sed '$d' gate | cut -d' ' -f1 | sort >reported
+    diff -u expected reported
+
     timeout 20 git -C "$repo" rev-list --parents "$range" | sort >expected
     jq -r '.commits[] | ([.oid] + .parents) | join(" ")' "$repo.json" | sort >reported
     diff -u expected reported
@@ -51,3 +57,4 @@ git -C repasar.git -c gpg.ssh.allowedSignersFile="$PWD/fixture" log --format='%G
 test "$(grep -cx G statuses)" = 8
 timeout 30 "$tool" "$base..$tip" --repo repasar.git --signers fixture --json |
     jq -e '.approved and (.commits | length == 8 and all(.allowed))'
+timeout 30 "$tool-static" "$base..$tip" repasar.git fixture | grep '^APPROVE 8 commits'

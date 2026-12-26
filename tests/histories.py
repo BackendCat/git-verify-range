@@ -100,6 +100,12 @@ def compare(repo, rng, number, counts):
     assert statuses == {oid: STATES[states[oid]] for oid in expected}, (number, statuses, states)
     waive = rng.choice((True, False))
     report = repo.check(base, tip, *(["--allow-non-ancestor"] if waive else []))
+    gate = repo.run(TOOL.with_name("gitrange-static"), interval, repo.path, repo.policy, codes=(0, 1))
+    lines = gate.stdout.decode().splitlines()
+    decision = lines.pop().split()[0]
+    strict = ancestor and all(v == "G" for v in statuses.values())
+    assert gate.returncode == int(not strict) and decision == ("APPROVE" if strict else "REFUSE")
+    assert sorted(line.split()[:2] for line in lines) == sorted([oid, states[oid]] for oid in expected)
     actual = report["commits"]
     assert sorted(row["oid"] for row in actual) == sorted(expected), (number, report, expected)
     assert report["ancestor"] == ancestor
@@ -116,11 +122,14 @@ def compare(repo, rng, number, counts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--each", type=int, default=1250)
+    parser.add_argument("--format", choices=["sha1", "sha256"])
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("requires assertions")
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as name:
         for seed, algorithm in enumerate(("sha1", "sha256"), 2612):
+            if args.format and algorithm != args.format:
+                continue
             repo = Fixture(Path(name), algorithm)
             rng = random.Random(seed)
             counts = Counter()

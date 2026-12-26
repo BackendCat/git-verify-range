@@ -48,6 +48,7 @@ def main():
         for part in ["tests", "reader"]:
             shutil.copytree(SOURCE / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(SOURCE / "gitrange", root)
+        shutil.copy2(SOURCE / "gitrange-static", root)
         (root / ".cache").mkdir()
         shutil.copy2(SOURCE / ".cache/judge", root / ".cache/judge")
         for filename, old, new, case in FAULTS:

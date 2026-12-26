@@ -59,6 +59,15 @@ def main(root):
         assert all(row["valid"] and row["allowed"] for row in report["commits"])
         print(f"10000 Ed25519 SHA-1 commits, {elapsed:.3f} seconds", flush=True)
 
+    for _ in range(3):
+        start = time.monotonic()
+        run = subprocess.run([TOOL.with_name("gitrange-static"), f"{base}..{parent}", repo.path, repo.policy],
+                             cwd=repo.path, env=repo.env, capture_output=True, timeout=120)
+        elapsed = time.monotonic() - start
+        assert run.returncode == 0 and b"APPROVE 10000 commits" in run.stdout
+        assert run.stdout.count(b" allowed ") == 10000
+        print(f"static 10000 Ed25519 SHA-1 commits, {elapsed:.3f} seconds", flush=True)
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as name:
