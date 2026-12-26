@@ -32,8 +32,8 @@ or version request says nothing about approval.
 | In check mode, status 0 is never about nothing: TIP itself is a new commit, and it counts. | proof for the table decision, tests for the command | `tip-is-new`; `test_same_commit_twice` |
 | A commit counts by its signature exactly if its bytes have its ID, the signature in it is a good one by Ed25519 over all its other bytes, made for Git, and the list names that key. | proof, and tests with ssh-keygen and Git | `accepted` in [signature/src/lib.rt](../signature/src/lib.rt); `test_other_hash_and_other_namespace`, `test_damaged_signature` |
 | A range that is signed by people on the list is taken, also with SHA-256 IDs, packed, borrowed from another repository or in a worktree. | tests | `test_signed_by_somebody_on_the_list`, `test_sha256_repository`, `test_packed_borrowed_and_worktree` |
-| The verdict is the same as what Git says about ancestry and each signature. | tests, on 300 histories by chance in each run | [tests/histories.py](../tests/histories.py) |
-| All files in new commits are present and match their IDs. | tests | `test_missing_objects`, `test_other_bytes_under_an_id` |
+| Ancestry and signature verdicts match Git in the tested cases with supported signer settings. | tests, 300 generated histories per object format by default | [tests/histories.py](../tests/histories.py) |
+| All new commits' files match their IDs. | tests | `test_missing_objects`, `test_other_bytes_under_an_id` |
 | Shallow clones, grafts and replacement refs give 2. Partial clones give 2 for missing required objects. | tests | `NotChecked` |
 
 ## Merges with `--allow-clean-merges`

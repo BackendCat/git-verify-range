@@ -140,7 +140,7 @@ Verify the build in the original folder with `gh attestation verify git-verify-r
 
 ## The list
 
-One line for each person, in the form of Git's `allowed_signers`:
+Use this `allowed_signers` subset, one line per person. Expiry options give status 2.
 
 ```text
 ann@example.org namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFk...
