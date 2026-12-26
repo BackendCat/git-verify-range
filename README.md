@@ -94,7 +94,7 @@ jobs:
           signers: signers
 ```
 
-This pinned Action uses 0.1.0 for enforcement. Run the 0.2.0 CLI locally for the proposal breakdown.
+This pinned Action uses 0.1.0 for enforcement. Run the 0.2.1 CLI locally for the proposal breakdown.
 The bare clone gets the history without checking out the application.
 Every new commit needs a listed signature. Read refusals in the job summary.
 After status 0, deploy exactly `${{ steps.candidate.outputs.tip }}`. Update `DEPLOYED_SHA` only after deployment.
@@ -107,10 +107,10 @@ These lines fetch the program and a small history with the two commits from abov
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2.0/git-verify-range-0.2.0-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c git-verify-range-0.2.0-linux-x86_64.tar.gz.sha256 &&
-  tar -xf git-verify-range-0.2.0-linux-x86_64.tar.gz &&
-  cd git-verify-range-0.2.0-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2.1/git-verify-range-0.2.1-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c git-verify-range-0.2.1-linux-x86_64.tar.gz.sha256 &&
+  tar -xf git-verify-range-0.2.1-linux-x86_64.tar.gz &&
+  cd git-verify-range-0.2.1-linux-x86_64 &&
   git clone -q examples/history.bundle app &&
   base=$(git -C app rev-parse HEAD~2) &&
   tip=$(git -C app rev-parse HEAD) &&
@@ -120,7 +120,7 @@ curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2
 
 `sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git, and the program that judges.
 
-Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.2.0-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.2.1-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
 
 ## The list
 
