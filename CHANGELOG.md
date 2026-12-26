@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 - 2026-12-26
+
+The archive includes the README, its documents, a Git bundle and a list of signers. The example has an unsigned commit below a signed one. Nothing in the program changed.
+
 ## 0.1.0 - 2026-12-26
 
 The first version. [docs/guarantees.md](docs/guarantees.md) lists what it promises, and what holds each promise.
