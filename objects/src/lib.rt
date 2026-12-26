@@ -467,3 +467,76 @@ fn policy_tokens() {
     assert!(encode(b"fo") == b"Zm8=".to_vec());
     assert!(encode(b"foo") == b"Zm9v".to_vec());
 }
+
+#[total]
+pub fn flatten(armor: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.flatten [] armor.now }
+{
+    let mut out = Vec::new();
+    for &b in armor {
+        if b != 10 {
+            out.push(b);
+        }
+    }
+    out
+}
+
+#[total]
+fn append(mut left: Vec<u8>, right: &[u8]) -> Vec<u8>
+    ensures { result ≡ left ++ right.now }
+{
+    left.extend_from_slice(right);
+    left
+}
+
+#[total]
+fn binary(key: &[u8; 32], wide: bool, signature: &[u8; 64]) -> Vec<u8>
+    ensures { result ≡ specs.binary key.now wide signature.now }
+{
+    let mut frame = b"SSHSIG\0\0\0\x01\0\0\0\x33".to_vec();
+    frame = append(frame, &public_blob(key));
+    frame = append(frame, b"\0\0\0\x03git\0\0\0\0\0\0\0\x06");
+    let hash = if wide { b"sha512" } else { b"sha256" };
+    frame = append(frame, hash);
+    frame = append(frame, b"\0\0\0\x53\0\0\0\x0bssh-ed25519\0\0\0\x40");
+    frame = append(frame, signature);
+    frame
+}
+
+#[total]
+fn armor(encoded: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.armor encoded.now }
+{
+    let mut out = b"-----BEGIN SSH SIGNATURE-----".to_vec();
+    out = append(out, encoded);
+    out = append(out, b"-----END SSH SIGNATURE-----");
+    out
+}
+
+#[total]
+pub fn envelope(key: &[u8; 32], wide: bool, signature: &[u8; 64]) -> Vec<u8>
+    ensures { result ≡ specs.envelope key.now wide signature.now }
+{
+    let frame = binary(key, wide, signature);
+    armor(&encode(&frame))
+}
+
+#[total]
+fn nibble(x: u8) -> u8
+    requires { x < 16 }
+    ensures { result ≡ specs.nibble x }
+{
+    if x < 10 { x + 48 } else { x + 87 }
+}
+
+#[total]
+pub fn id_text(id: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.id_text [] id.now }
+{
+    let mut out = Vec::new();
+    for &x in id {
+        out.push(nibble(x / 16));
+        out.push(nibble(x % 16));
+    }
+    out
+}

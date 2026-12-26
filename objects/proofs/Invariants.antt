@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, ℕ, false, [], ◌≡◌
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.objects.crate.given use lines-given, absent-given, field-given, hex-given, parse-given
+from Rattle.objects.crate.given use lines-given, absent-given, field-given, hex-given, parse-given, flatten-given, id_text-given
 from Rattle.objects.crate.given use encode-given, words-given, labels-given, policy-given
 use Rattle.objects.specs as spec
 
@@ -53,4 +53,15 @@ abbrev pub encode {𝓁} : encode-given {𝓁, _}
 encode = record {
   loop-x = λ now. spec.encode now.phase now.carry now.out now.x-iterator
     ≡ spec.encode 0 0 [] now.bytes.now;
+}
+
+
+abbrev pub flatten {𝓁} : flatten-given {𝓁, _}
+flatten = record {
+  loop-b = λ now. spec.flatten now.out now.b-iterator ≡ spec.flatten [] now.armor.now;
+}
+
+abbrev pub id_text {𝓁} : id_text-given {𝓁, _}
+id_text = record {
+  loop-x = λ now. spec.id_text now.out now.x-iterator ≡ spec.id_text [] now.id.now;
 }

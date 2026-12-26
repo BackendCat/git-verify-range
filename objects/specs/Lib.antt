@@ -234,3 +234,32 @@ public_blob key =
 
 abbrev pub encoded_key : Bytes → Bytes
 encoded_key key = encode 0 0 [] (public_blob key)
+
+abbrev pub flatten : Bytes → Bytes → Bytes
+flatten out [] = out
+flatten out (b ∷ rest) = flatten (cond (eqb b 10) out (out ++ [ b ])) rest
+
+abbrev pub binary : Bytes → Bool → Bytes → Bytes
+binary key wide signature =
+   (((([ 83, 83, 72, 83, 73, 71, 0, 0, 0, 1, 0, 0, 0, 51 ] ++ public_blob key)
+        ++ [ 0, 0, 0, 3, 103, 105, 116, 0, 0, 0, 0, 0, 0, 0, 6 ])
+        ++ cond wide [ 115, 104, 97, 53, 49, 50 ] [ 115, 104, 97, 50, 53, 54 ])
+        ++ [ 0, 0, 0, 83, 0, 0, 0, 11, 115, 115, 104, 45, 101, 100, 50, 53, 53, 49, 57, 0, 0, 0, 64 ]) ++ signature
+
+abbrev pub armor : Bytes → Bytes
+armor encoded =
+  ([ 45, 45, 45, 45, 45, 66, 69, 71, 73, 78, 32, 83, 83, 72, 32, 83, 73, 71, 78, 65, 84, 85, 82, 69, 45, 45, 45, 45, 45 ]
+    ++ encoded)
+    ++ [ 45, 45, 45, 45, 45, 69, 78, 68, 32, 83, 83, 72, 32, 83, 73, 71, 78, 65, 84, 85, 82, 69, 45, 45, 45, 45, 45 ]
+
+abbrev pub envelope : Bytes → Bool → Bytes → Bytes
+envelope key wide signature =
+  let frame = binary key wide signature in
+  armor (encode 0 0 [] frame)
+
+abbrev pub nibble : ℕ → ℕ
+nibble x = cond (ltb x 10) (x + 48) (x + 87)
+
+abbrev pub id_text : Bytes → Bytes → Bytes
+id_text out [] = out
+id_text out (x ∷ rest) = id_text (out ++ [ nibble (x / 16), nibble (x % 16) ]) rest
