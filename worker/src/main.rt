@@ -1,19 +1,22 @@
 //! Private pipe to the object reader. No repository paths enter this process.
 #![targets("x86_64-linux")]
 
+mod batch;
+
 use std::io::{self, Read};
 use gitrange::{review, annotate};
 
 #[unconfined]
 fn main() -> u8 {
-    if judge().is_some() { 0 } else { 2 }
+    match word() {
+        Some(0x47520002) => if judge().is_some() { 0 } else { 2 },
+        Some(0x47525333) => batch::gate().unwrap_or(2),
+        _ => 2,
+    }
 }
 
 #[unconfined]
 fn judge() -> Option<()> {
-    if word()? != 0x47520002 {
-        return None;
-    }
     let count = word()?;
     let base = word()?;
     let tip = word()?;
