@@ -113,7 +113,7 @@ The proved build is for x86-64 Linux with AVX2.
 [Mac, ARM Linux and older PCs](docs/portable.md) have optional `-unproved` downloads.
 Unproved means this build lacks Rattle's compiler proof.
 For these files set `file` as in [Download and check](docs/portable.md#download-and-check), then run
-`gh attestation verify "$file" --repo BackendCat/git-verify-range --source-ref refs/tags/v0.2.1 --signer-workflow BackendCat/git-verify-range/.github/workflows/unproved.yml`.
+`gh attestation verify "$file" --repo BackendCat/git-verify-range --source-ref refs/tags/v0.2.2 --signer-workflow BackendCat/git-verify-range/.github/workflows/unproved.yml`.
 
 ### Proved build
 
@@ -123,10 +123,10 @@ These lines fetch the program and a small history with the two commits from abov
 
 <!-- script -->
 ```sh
-curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2.1/git-verify-range-0.2.1-linux-x86_64.tar.gz{,.sha256}" &&
-  sha256sum -c git-verify-range-0.2.1-linux-x86_64.tar.gz.sha256 &&
-  tar -xf git-verify-range-0.2.1-linux-x86_64.tar.gz &&
-  cd git-verify-range-0.2.1-linux-x86_64 &&
+curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2.2/git-verify-range-0.2.2-linux-x86_64.tar.gz{,.sha256}" &&
+  sha256sum -c git-verify-range-0.2.2-linux-x86_64.tar.gz.sha256 &&
+  tar -xf git-verify-range-0.2.2-linux-x86_64.tar.gz &&
+  cd git-verify-range-0.2.2-linux-x86_64 &&
   git clone -q examples/history.bundle app &&
   base=$(git -C app rev-parse HEAD~2) &&
   tip=$(git -C app rev-parse HEAD) &&
@@ -136,7 +136,7 @@ curl -fLO "https://github.com/BackendCat/git-verify-range/releases/download/v0.2
 
 `sudo install git-verify-range git-verify-range-checker /usr/local/bin/` puts it on your path, and then Git knows it as `git verify-range`. The two files belong together: a script that runs Git and a checker that verifies the commits.
 
-Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.2.1-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
+Whether GitHub built the archive from this repository: `gh attestation verify git-verify-range-0.2.2-linux-x86_64.tar.gz --repo BackendCat/git-verify-range`, in the folder where you began.
 
 ## The list
 
@@ -200,7 +200,7 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 ## Limits
 
 - On one Linux builder, 50,000 signed commits with an empty tree took 7.6 seconds and 72 MiB. A single new 256 MB file in a small test history took under 7 MiB in both object formats.
-- The 0.2.1 CLI stops with status 2 for a commit over 64 MiB, a tree over 256 MiB or a file over 2 GB (2,000,000,000 bytes).
+- The 0.2.2 CLI stops with status 2 for a commit over 64 MiB, a tree over 256 MiB or a file over 2 GB (2,000,000,000 bytes).
 - Only SSH keys of the kind `ssh-ed25519`. Others are refused by name.
 - **A signature doesn't say what a commit was meant for.** Somebody in a stolen account can take a forgotten branch of yours into `main`, if you
   signed it. With `--allow-clean-merges` the button is enough for that.
@@ -208,6 +208,16 @@ good signature is, down to the bytes of the commit. Reading Git's output, clean 
 - The author in a commit isn't compared with the name in the list.
 - Submodules and files in Git LFS aren't checked.
 - It reads the whole history each time: 83,000 commits (git/git) take 1.3 seconds and 210 MB on a laptop.
+
+## The Rattle library
+
+In a Rattle project, add `"@git_verify_range//:git_verify_range"` to the target's `deps`.
+Only the command needs passhash and ratchet. Add these lines to your root `MODULE.bazel`.
+
+```python
+bazel_dep(name = "git_verify_range")
+git_override(module_name = "git_verify_range", remote = "https://github.com/BackendCat/git-verify-range.git", tag = "v0.2.2")
+```
 
 ## Documentation
 

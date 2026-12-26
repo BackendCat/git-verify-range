@@ -1,0 +1,6 @@
+#![targets("x86_64-linux")]
+
+#[unconfined]
+fn main() {
+    assert!(git_verify_range::review(&[vec![], vec![0]], 1, 0, &[true]).2);
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 - 2026-12-26
+
+- A Rattle project can now depend on `git_verify_range` without adding
+  passhash and ratchet to its root module. Only the command needs those sources.
+  The library interface and command behaviour are unchanged.
+
 ## 0.2.1 - 2026-12-26
 
 - Add optional unproved archives for Apple silicon, Intel Macs, ARM64 Linux
