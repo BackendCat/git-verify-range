@@ -6,6 +6,7 @@ Try `--propose` before requiring SSH signatures. Standard error now separates
 unsigned commits from unchecked OpenPGP headers and other unusable signatures.
 The proposed file and acceptance rules are unchanged.
 Large blobs are hashed in 64 KiB reads for SHA-1 and SHA-256 repositories.
+The README includes a deployment Action pinned to the 0.1.0 checker.
 
 ## 0.1.1 - 2026-12-26
 

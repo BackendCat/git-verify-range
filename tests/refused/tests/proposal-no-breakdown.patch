@@ -1,0 +1,9 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -73,5 +73,5 @@
+     }
+     if asked.propose {
+-        if unsigned + pgp + other > 0 {
++        if unsigned + pgp + other == 0 {
+             eprintln!("Outside the proposal: {} unsigned, {} with an OpenPGP header (unchecked), {} other or damaged.", unsigned, pgp, other);
+         }

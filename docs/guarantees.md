@@ -33,6 +33,7 @@ output is read, the commits get positions in a table, and each verdict is writte
 |---|---|---|
 | A line that says more than is checked, such as `valid-before`, or that has another kind of key, gives status 2 with its number. It is never skipped. | tests | `test_lines_that_say_more_than_is_checked` |
 | `--propose` writes nothing that counts before a person has removed a `#`. | tests | `test_proposal` |
+| The proposal lists stay on standard output. Counts of unsigned commits, unchecked OpenPGP headers and other omissions go to standard error. | tests | `test_mixed_proposal` |
 | Each refused commit is named with the reason. | tests | `test_one_commit_in_the_middle`, `test_kinds_that_are_not_checked` |
 | No text of a commit can control the terminal. | tests | `test_text_of_a_commit_cannot_steer_the_terminal` |
 

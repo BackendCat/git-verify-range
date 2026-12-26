@@ -1,0 +1,9 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -53,5 +53,5 @@
+                 Verdict::Unlisted(key) => println!("{} {}", text(key), text(id)),
+                 Verdict::Bad(reason) if reason == UNSIGNED => unsigned += 1,
+-                Verdict::Bad(reason) if reason == PGP => pgp += 1,
++                Verdict::Bad(reason) if reason == PGP => other += 1,
+                 _ => other += 1,
+             }

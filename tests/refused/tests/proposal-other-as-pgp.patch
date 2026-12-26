@@ -1,0 +1,9 @@
+--- a/program/src/stream.rt
++++ b/program/src/stream.rt
+@@ -54,5 +54,5 @@
+                 Verdict::Bad(reason) if reason == UNSIGNED => unsigned += 1,
+                 Verdict::Bad(reason) if reason == PGP => pgp += 1,
+-                _ => other += 1,
++                _ => pgp += 1,
+             }
+             continue;
