@@ -117,9 +117,10 @@ For `-unproved`, set `file` as in [Download and check](docs/portable.md#download
 
 ### Proved build
 
-You need x86-64 Linux with AVX2 (`grep -c avx2 /proc/cpuinfo` prints more than 0), Bash, GNU coreutils, and Git 2.38 or later.
+Use x86-64 Linux with AVX2 (`grep -c avx2 /proc/cpuinfo` prints more than 0), Bash and GNU coreutils.
+Git 2.38 or later must be in `/usr/bin` or `/bin`. `--propose` also needs `awk` and `sed`.
 
-These lines fetch the program and a small history with the two commits from above. The last one gives the same answer:
+This downloads the program and runs the example.
 
 <!-- script -->
 ```sh
