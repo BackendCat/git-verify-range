@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.3 - Unreleased
+## 0.2.3 - 2026-12-27
 
 The command builds with passhash 1.0.0. The guide explains which commits and files a range check covers.
 
