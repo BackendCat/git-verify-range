@@ -9,14 +9,14 @@ action = Path("action.yml").read_bytes()
 revision = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", "action.yml"], text=True).strip()
 if subprocess.check_output(["git", "show", revision + ":action.yml"]) != action:
     raise SystemExit("Commit action.yml before updating the example.")
-uses = re.findall(r"^\s*- uses: BackendCat/(\S+)", readme, re.M)
-if uses != [f"{program}@{revision}"]:
+uses = set(re.findall(r"^ *- +uses: +BackendCat/(\S+)", readme, re.M))
+if uses != {f"{program}@{revision}"}:
     raise SystemExit(f"Use BackendCat/{program}@{revision} in the README.")
 
-versions = re.findall(rf"\b{re.escape(program)} (\d+\.\d+\.\d+)(?=[.,]?\s|$)", readme)
+versions = set(re.findall(rf"\b{re.escape(program)} (\d+\.\d+\.\d+)(?=[.,]?\s|$)", readme))
 if len(versions) != 1:
     raise SystemExit("Name the program version in the GitHub Actions section.")
-version = versions[0]
+version = versions.pop()
 script = action.decode()
 if re.findall(r"^ +archive=(\S+)", script, re.M) != [f"{program}-{version}-linux-x86_64.tar.gz"]:
     raise SystemExit("The README and the archive version disagree.")
