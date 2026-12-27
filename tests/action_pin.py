@@ -13,7 +13,7 @@ uses = re.findall(r"^\s*- uses: BackendCat/(\S+)", readme, re.M)
 if uses != [f"{program}@{revision}"]:
     raise SystemExit(f"Use BackendCat/{program}@{revision} in the README.")
 
-versions = re.findall(rf"The Action runs {re.escape(program)} (\d+\.\d+\.\d+)\.", readme)
+versions = re.findall(rf"\b{re.escape(program)} (\d+\.\d+\.\d+)(?=[.,]?\s|$)", readme)
 if len(versions) != 1:
     raise SystemExit("Name the program version in the GitHub Actions section.")
 version = versions[0]

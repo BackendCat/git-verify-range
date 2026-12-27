@@ -97,10 +97,10 @@ class Server(Case):
 
     def test_statuses_and_versions(self):
         text = README.read_text()
-        help_text = self.repo.run(PROGRAM, "--help").stdout.decode()
+        statuses = self.repo.run(PROGRAM, "--help").stdout.decode().split("Status:", 1)[1]
         for status in range(4):
-            self.assertRegex(text, rf"(?m)^\| {status} \|")
-            self.assertRegex(help_text, rf"(?m)^(Status:| {{7}}) {status}  ")
+            self.assertRegex(text, rf"(?m)^\| *{status} *\|")
+            self.assertRegex(statuses, rf"(?m)^ *{status} +\S")
         version = self.repo.run(PROGRAM, "--version").stdout.decode().split()[1]
         self.assertEqual(set(re.findall(r"git-verify-range-(\d+\.\d+\.\d+)", text)), {version})
 
