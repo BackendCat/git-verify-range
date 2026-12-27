@@ -91,14 +91,14 @@ jobs:
           git clone --bare "https://github.com/$APP.git" app.git
           tip=$(git -C app.git rev-parse HEAD)
           echo "tip=$tip" >> "$GITHUB_OUTPUT"
-      - uses: BackendCat/git-verify-range@456d40870699afcffc489596102208658f683307
+      - uses: BackendCat/git-verify-range@d12fc8670367a3e45ec170157b9cc12445f994c3
         with:
           repository: app.git
           range: ${{ vars.DEPLOYED_SHA }}..${{ steps.candidate.outputs.tip }}
           signers: signers
 ```
 
-The Action runs git-verify-range 0.2.2. It reads large files in 64 KiB blocks.
+The Action runs git-verify-range 0.2.3. It reads large files in 64 KiB blocks.
 If your workflow still uses 0.1.0, update the revision after `@`. That version holds whole files in memory and can exhaust the runner.
 Both versions stop at files over 2,000,000,000 bytes.
 
