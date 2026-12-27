@@ -4,7 +4,7 @@
 
 mod stream;
 
-const VERSION: &str = "0.2.2";
+const VERSION: &str = "0.2.3";
 
 fn main() -> u8 {
     if std::env::args_os().len() > 1 {

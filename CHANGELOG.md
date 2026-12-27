@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 - Unreleased
+
+The command builds with passhash 1.0.0. The guide explains which commits and files a range check covers.
+
 ## 0.2.2 - 2026-12-26
 
 - A Rattle project can now depend on `git_verify_range` without adding

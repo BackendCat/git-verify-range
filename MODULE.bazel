@@ -2,7 +2,7 @@
 
 module(
     name = "git_verify_range",
-    version = "0.2.2",
+    version = "0.2.3",
 )
 
 bazel_dep(name = "rattle")
