@@ -16,7 +16,7 @@ local_path_override(
 git_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:git.bzl", "git_repository")
 git_repository(name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    commit = "6b1ea952a0d8c188460449b521560f891eab5dfa",  # v0.3.0
+    commit = "9f795256b6a522224716cca906f9a715b91b6e21",  # v1.0.0
 )
 
 git_repository(name = "ratchet",
