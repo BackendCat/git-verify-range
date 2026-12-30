@@ -60,7 +60,7 @@ base=${BASH_REMATCH[1]} tip=${BASH_REMATCH[2]}
 [[ $mode == check || -z $signers$merges ]] || die "--propose goes with no other option but --repo"
 [[ -z $signers || ( -r $signers && ! -d $signers ) ]] || die "$signers can't be read"
 checker=$(dirname "$(realpath -- "$0")")/git-verify-range-checker
-[[ -x $checker ]] || die "$checker is missing. It has to be in the same folder as this script."
+[[ -x $checker ]] || die "$checker is missing or not executable. It has to be in the same folder as this script."
 
 # Where the objects are. Here Git reads the settings of the repository, so nothing but the two folders is asked.
 clean=(env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 git)

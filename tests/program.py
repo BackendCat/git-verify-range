@@ -320,6 +320,11 @@ class Surroundings(Case):
         shutil.copy(PROGRAM, self.folder)
         self.assertIn(b"is missing", self.repo.run(self.folder / PROGRAM.name, f"{self.base}..{self.tip}", "--signers", self.repo.signers, status=2).stderr)
 
+    def test_checker_that_lost_its_execute_permission(self):
+        shutil.copy(PROGRAM, self.folder)
+        (self.folder / "git-verify-range-checker").touch(mode=0o600)
+        self.assertIn(b"not executable", self.repo.run(self.folder / PROGRAM.name, f"{self.base}..{self.tip}", "--signers", self.repo.signers, status=2).stderr)
+
     def test_checker_wants_the_whole_answer(self):
         signers = self.repo.signers.read_bytes()
         names = "\n".join([self.tip, self.base, self.repo.empty]).encode()
