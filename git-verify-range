@@ -66,7 +66,7 @@ checker=$(dirname "$(realpath -- "$0")")/git-verify-range-checker
 clean=(env -i PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 git)
 there=("${clean[@]}" -c safe.directory='*' -C "$repo")
 common=$("${there[@]}" rev-parse --git-common-dir) || die "$repo isn't a Git repository"
-common=$(cd -- "$repo" && realpath -e -- "$common")
+common=$(cd -P -- "$repo" && realpath -e -- "$common")
 [[ $common/ != *$'\n'* && -d $common/objects ]] || die "$common/objects can't be used"
 
 # With these, "git checkout TIP" would give other files than the ones that were signed.

@@ -277,6 +277,12 @@ class Surroundings(Case):
         for folder in ".", ".git", "borrowed", "tree with space", "below":
             self.repo.check(self.base, self.tip, "--repo", folder)
 
+    def test_parent_of_a_linked_folder(self):
+        # Git follows the link before it goes up, and so must the script.
+        (self.repo.path / "inside").mkdir()
+        (self.folder / "link").symlink_to(self.repo.path / "inside")
+        self.repo.check(self.base, self.tip, "--repo", self.folder / "link/..")
+
     def test_as_a_command_of_git(self):
         self.repo.run("git", "verify-range", f"{self.base}..{self.tip}", "--signers", "signers")
 
